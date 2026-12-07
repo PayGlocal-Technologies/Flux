@@ -835,6 +835,9 @@ export function DataTable<T>({
         className
       )}
     >
+      {/* Positioned box for the edge shadows below, which must not scroll with
+          the table. */}
+      <div className="relative">
       {/* scrollbar space always reserved; thumb subtle on hover */}
       <div
         ref={scrollRef}
@@ -1285,6 +1288,25 @@ export function DataTable<T>({
             )}
           </tbody>
         </table>
+      </div>
+        {/* "More columns this way": a soft shadow on each edge the table can
+            still scroll towards. With the scrollbar thumb hidden until hover,
+            nothing else showed a phone user that a table scrolled at all.
+            Driven by the same edge state as frozenColumn's shadow. */}
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-y-0 left-0 z-[3] w-3 bg-gradient-to-r from-foreground/[0.08] to-transparent transition-opacity duration-150",
+            edge.start ? "opacity-100" : "opacity-0"
+          )}
+        />
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-y-0 right-0 z-[3] w-3 bg-gradient-to-l from-foreground/[0.08] to-transparent transition-opacity duration-150",
+            edge.end ? "opacity-100" : "opacity-0"
+          )}
+        />
       </div>
 
       {pager.showFooter && !isLoading && paginated.length > 0 && (
