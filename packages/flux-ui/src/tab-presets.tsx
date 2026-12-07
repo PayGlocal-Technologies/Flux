@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 import { Tabs, TabsList, TabsTrigger } from "./tabs";
+import { SCROLL_FADE_X_CLASSES, useScrollFade } from "./scroll-fade";
 import { cn } from "./utils";
 
 /**
@@ -42,6 +43,11 @@ export interface UnderlineTab {
  *
  * `actions` renders flush right on the same row, tabs staying left-aligned,
  * which is where a page puts its primary CTA.
+ *
+ * Tabs wider than their container (a phone, a narrow card) scroll sideways
+ * inside the strip, with an edge fade on the side that has more, instead of
+ * being cut off with no way to reach them. The active tab is scrolled into
+ * view, so a page opened on the last tab shows it.
  */
 export function UnderlineTabs({
   tabs,
@@ -57,7 +63,9 @@ export function UnderlineTabs({
   className?: string;
 }) {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const listRef = useRef<HTMLDivElement>(null);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+  useScrollFade(listRef);
 
   useEffect(() => {
     const el = tabRefs.current[value];
@@ -78,6 +86,16 @@ export function UnderlineTabs({
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     if (el.parentElement) observer.observe(el.parentElement);
+    // Bring the active tab into view when the strip scrolls. Only the strip
+    // moves, never the page (scrollIntoView would scroll the page too).
+    const list = listRef.current;
+    if (list && list.scrollWidth > list.clientWidth) {
+      const start = el.offsetLeft;
+      const end = start + el.offsetWidth;
+      if (start < list.scrollLeft || end > list.scrollLeft + list.clientWidth) {
+        list.scrollLeft = Math.max(0, start - 24);
+      }
+    }
     window.addEventListener("resize", measure);
     return () => {
       observer.disconnect();
@@ -90,7 +108,13 @@ export function UnderlineTabs({
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* `relative` here rather than on the row, so the indicator measures
             against the tab strip itself and is unaffected by `actions`. */}
-        <TabsList className="relative h-auto justify-start gap-5 rounded-none border-0 bg-transparent p-0">
+        <TabsList
+          ref={listRef}
+          className={cn(
+            "relative h-auto max-w-full min-w-0 justify-start gap-5 rounded-none border-0 bg-transparent p-0",
+            SCROLL_FADE_X_CLASSES
+          )}
+        >
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.value}
@@ -98,7 +122,7 @@ export function UnderlineTabs({
                 tabRefs.current[tab.value] = el;
               }}
               value={tab.value}
-              className="h-auto rounded-none px-0 py-2.5 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
+              className="h-auto shrink-0 rounded-none px-0 py-2.5 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
             >
               {tab.label}
             </TabsTrigger>
@@ -135,7 +159,10 @@ export interface SegmentedTabOption<T extends string = string> {
  *
  * With `collapseToSelect`, the strip becomes a `Select` below `md`. Both
  * controls drive the same state, so resizing mid-session can never leave the
- * two disagreeing about which option is chosen.
+ * two disagreeing about which option is chosen. The `Select` is at least
+ * 9.5rem and grows to fit a long option ("Action required"), up to the width
+ * it has. Without it, a strip wider than its container scrolls, as
+ * UnderlineTabs does.
  */
 export function SegmentedTabs<T extends string>({
   options,
@@ -158,6 +185,8 @@ export function SegmentedTabs<T extends string>({
   collapseToSelect?: boolean;
   className?: string;
 }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useScrollFade(listRef);
   return (
     <>
       <Tabs
@@ -166,14 +195,18 @@ export function SegmentedTabs<T extends string>({
         className={cn(collapseToSelect && "hidden md:block", className)}
       >
         <TabsList
+          ref={listRef}
           aria-label={label}
-          className="h-auto gap-4 rounded-none border-0 bg-transparent p-0"
+          className={cn(
+            "h-auto max-w-full min-w-0 justify-start gap-4 rounded-none border-0 bg-transparent p-0",
+            SCROLL_FADE_X_CLASSES
+          )}
         >
           {options.map((option) => (
             <TabsTrigger
               key={option.value}
               value={option.value}
-              className="h-auto rounded-none border-b-2 border-transparent px-0 py-1 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
+              className="h-auto shrink-0 rounded-none border-b-2 border-transparent px-0 py-1 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
             >
               {option.label}
             </TabsTrigger>
@@ -183,7 +216,7 @@ export function SegmentedTabs<T extends string>({
 
       {collapseToSelect ? (
         <Select value={value} onValueChange={(next) => onValueChange(next as T)}>
-          <SelectTrigger className="h-8 w-[9.5rem] md:hidden" aria-label={label}>
+          <SelectTrigger className="h-8 w-auto max-w-full min-w-[9.5rem] md:hidden" aria-label={label}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
