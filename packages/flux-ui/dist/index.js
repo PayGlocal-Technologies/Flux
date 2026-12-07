@@ -3734,7 +3734,37 @@ var TabsContent = React33.forwardRef(({ className, ...props }, ref) => /* @__PUR
 TabsContent.displayName = TabsPrimitive.Content.displayName;
 
 // src/tab-presets.tsx
-import { useEffect as useEffect2, useRef as useRef4, useState as useState9 } from "react";
+import { useEffect as useEffect3, useRef as useRef4, useState as useState9 } from "react";
+
+// src/scroll-fade.ts
+import { useEffect as useEffect2 } from "react";
+var SCROLL_FADE_X_CLASSES = "data-[scroll-overflow=true]:overflow-x-auto data-[scroll-overflow=true]:[scrollbar-width:none] data-[scroll-overflow=true]:[&::-webkit-scrollbar]:hidden data-[scroll-overflow=true]:[mask-image:linear-gradient(to_right,transparent,#000_var(--scroll-fade-start,0px),#000_calc(100%_-_var(--scroll-fade-end,0px)),transparent)]";
+function useScrollFade(ref, size = 28) {
+  useEffect2(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      el.dataset.scrollOverflow = String(el.scrollWidth - el.clientWidth > 1);
+      const rest = el.scrollWidth - el.clientWidth - el.scrollLeft;
+      el.style.setProperty(
+        "--scroll-fade-start",
+        el.scrollLeft > 1 ? `${size}px` : "0px"
+      );
+      el.style.setProperty("--scroll-fade-end", rest > 1 ? `${size}px` : "0px");
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    for (const child of Array.from(el.children)) observer.observe(child);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [ref, size]);
+}
+
+// src/tab-presets.tsx
 import { Fragment as Fragment7, jsx as jsx46, jsxs as jsxs26 } from "react/jsx-runtime";
 function UnderlineTabs({
   tabs,
@@ -3744,8 +3774,10 @@ function UnderlineTabs({
   className
 }) {
   const tabRefs = useRef4({});
+  const listRef = useRef4(null);
   const [indicator, setIndicator] = useState9(null);
-  useEffect2(() => {
+  useScrollFade(listRef);
+  useEffect3(() => {
     const el = tabRefs.current[value];
     if (!el) return;
     const measure = () => {
@@ -3757,6 +3789,14 @@ function UnderlineTabs({
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     if (el.parentElement) observer.observe(el.parentElement);
+    const list = listRef.current;
+    if (list && list.scrollWidth > list.clientWidth) {
+      const start = el.offsetLeft;
+      const end = start + el.offsetWidth;
+      if (start < list.scrollLeft || end > list.scrollLeft + list.clientWidth) {
+        list.scrollLeft = Math.max(0, start - 24);
+      }
+    }
     window.addEventListener("resize", measure);
     return () => {
       observer.disconnect();
@@ -3764,32 +3804,42 @@ function UnderlineTabs({
     };
   }, [value]);
   return /* @__PURE__ */ jsx46(Tabs, { value, onValueChange, className, children: /* @__PURE__ */ jsxs26("div", { className: "flex flex-wrap items-center justify-between gap-3", children: [
-    /* @__PURE__ */ jsxs26(TabsList, { className: "relative h-auto justify-start gap-5 rounded-none border-0 bg-transparent p-0", children: [
-      tabs.map((tab) => /* @__PURE__ */ jsx46(
-        TabsTrigger,
-        {
-          ref: (el) => {
-            tabRefs.current[tab.value] = el;
-          },
-          value: tab.value,
-          className: "h-auto rounded-none px-0 py-2.5 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none",
-          children: tab.label
-        },
-        tab.value
-      )),
-      /* @__PURE__ */ jsx46(
-        "span",
-        {
-          "aria-hidden": true,
-          className: "absolute bottom-0 h-0.5 bg-primary transition-all duration-200 ease-out",
-          style: {
-            left: indicator?.left ?? 0,
-            width: indicator?.width ?? 0,
-            opacity: indicator ? 1 : 0
-          }
-        }
-      )
-    ] }),
+    /* @__PURE__ */ jsxs26(
+      TabsList,
+      {
+        ref: listRef,
+        className: cn(
+          "relative h-auto max-w-full min-w-0 justify-start gap-5 rounded-none border-0 bg-transparent p-0",
+          SCROLL_FADE_X_CLASSES
+        ),
+        children: [
+          tabs.map((tab) => /* @__PURE__ */ jsx46(
+            TabsTrigger,
+            {
+              ref: (el) => {
+                tabRefs.current[tab.value] = el;
+              },
+              value: tab.value,
+              className: "h-auto shrink-0 rounded-none px-0 py-2.5 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none",
+              children: tab.label
+            },
+            tab.value
+          )),
+          /* @__PURE__ */ jsx46(
+            "span",
+            {
+              "aria-hidden": true,
+              className: "absolute bottom-0 h-0.5 bg-primary transition-all duration-200 ease-out",
+              style: {
+                left: indicator?.left ?? 0,
+                width: indicator?.width ?? 0,
+                opacity: indicator ? 1 : 0
+              }
+            }
+          )
+        ]
+      }
+    ),
     actions ? /* @__PURE__ */ jsx46("div", { className: "flex shrink-0 items-center gap-2", children: actions }) : null
   ] }) });
 }
@@ -3801,6 +3851,8 @@ function SegmentedTabs({
   collapseToSelect = true,
   className
 }) {
+  const listRef = useRef4(null);
+  useScrollFade(listRef);
   return /* @__PURE__ */ jsxs26(Fragment7, { children: [
     /* @__PURE__ */ jsx46(
       Tabs,
@@ -3811,13 +3863,17 @@ function SegmentedTabs({
         children: /* @__PURE__ */ jsx46(
           TabsList,
           {
+            ref: listRef,
             "aria-label": label,
-            className: "h-auto gap-4 rounded-none border-0 bg-transparent p-0",
+            className: cn(
+              "h-auto max-w-full min-w-0 justify-start gap-4 rounded-none border-0 bg-transparent p-0",
+              SCROLL_FADE_X_CLASSES
+            ),
             children: options.map((option) => /* @__PURE__ */ jsx46(
               TabsTrigger,
               {
                 value: option.value,
-                className: "h-auto rounded-none border-b-2 border-transparent px-0 py-1 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none",
+                className: "h-auto shrink-0 rounded-none border-b-2 border-transparent px-0 py-1 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none",
                 children: option.label
               },
               option.value
@@ -3827,7 +3883,7 @@ function SegmentedTabs({
       }
     ),
     collapseToSelect ? /* @__PURE__ */ jsxs26(Select, { value, onValueChange: (next) => onValueChange(next), children: [
-      /* @__PURE__ */ jsx46(SelectTrigger, { className: "h-8 w-[9.5rem] md:hidden", "aria-label": label, children: /* @__PURE__ */ jsx46(SelectValue, {}) }),
+      /* @__PURE__ */ jsx46(SelectTrigger, { className: "h-8 w-auto max-w-full min-w-[9.5rem] md:hidden", "aria-label": label, children: /* @__PURE__ */ jsx46(SelectValue, {}) }),
       /* @__PURE__ */ jsx46(SelectContent, { children: options.map((option) => /* @__PURE__ */ jsx46(SelectItem, { value: option.value, children: option.label }, option.value)) })
     ] }) : null
   ] });
@@ -4298,7 +4354,7 @@ import {
   ChevronRight as ChevronRight6,
   ChevronsUpDown
 } from "lucide-react";
-import { useCallback as useCallback2, useEffect as useEffect3, useMemo as useMemo6, useRef as useRef5, useState as useState10 } from "react";
+import { useCallback as useCallback2, useEffect as useEffect4, useMemo as useMemo6, useRef as useRef5, useState as useState10 } from "react";
 import { Fragment as Fragment9, jsx as jsx54, jsxs as jsxs33 } from "react/jsx-runtime";
 function getPageRange(current, total) {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -4501,7 +4557,7 @@ function DataTable({
   const actionGutter = comfortable ? 20 : compact ? 12 : 16;
   const ROW_CLICK_IGNORE = 'button, a, input, select, textarea, label, [role="button"], [role="link"], [role="checkbox"], [role="menuitem"], [role="menu"], [role="dialog"], [data-row-click-ignore]';
   const scrollRef = useRef5(null);
-  const [edge, setEdge] = useState10({ start: false, end: false });
+  const [edge, setEdge] = useState10({ start: false, end: false, height: 0 });
   const syncEdges = useCallback2(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -4510,10 +4566,12 @@ function DataTable({
       start: el.scrollLeft > 1,
       // 1px of slack: sub-pixel widths mean scrollLeft rarely reaches `max`
       // exactly, which would leave the end shadow stuck on at full scroll.
-      end: max > 1 && el.scrollLeft < max - 1
+      end: max > 1 && el.scrollLeft < max - 1,
+      // The visible height, for the edge shadows (see the strip before the table).
+      height: el.clientHeight
     });
   }, []);
-  useEffect3(() => {
+  useEffect4(() => {
     const raf = requestAnimationFrame(syncEdges);
     window.addEventListener("resize", syncEdges);
     return () => {
@@ -4558,7 +4616,7 @@ function DataTable({
         className
       ),
       children: [
-        /* @__PURE__ */ jsx54(
+        /* @__PURE__ */ jsxs33(
           "div",
           {
             ref: scrollRef,
@@ -4582,329 +4640,353 @@ function DataTable({
               "hover:[&::-webkit-scrollbar-thumb]:bg-border dark:hover:[&::-webkit-scrollbar-thumb]:bg-muted-foreground/35"
             ),
             style: { scrollbarWidth: "thin", scrollbarColor: "var(--border) transparent" },
-            children: /* @__PURE__ */ jsxs33(
-              "table",
-              {
-                className: cn(tableLayout === "auto" && "min-w-[920px]"),
-                style: {
-                  // `content` uses the automatic algorithm but stays 100% wide; a
-                  // greedy spacer column (below) soaks up the slack so the data
-                  // columns collapse to their content width while the table fills.
-                  tableLayout: tableLayout === "fixed" ? "fixed" : "auto",
-                  width: "100%"
-                },
-                children: [
-                  tableLayout === "fixed" && !isEmpty && /* @__PURE__ */ jsxs33("colgroup", { children: [
-                    hasExpand ? /* @__PURE__ */ jsx54("col", { style: { width: 40 } }) : null,
-                    columns.map((col) => /* @__PURE__ */ jsx54("col", { style: colWidthStyle(col) }, col.key)),
-                    hasAction ? /* @__PURE__ */ jsx54("col", { style: actionInFlow ? void 0 : { width: 0 } }) : null
-                  ] }),
-                  /* @__PURE__ */ jsx54(
-                    "thead",
-                    {
-                      className: cn(
-                        headerStyle === "surface" && "bg-muted/35",
-                        headerStyle === "minimal" && "bg-transparent",
-                        theadClassName
-                      ),
-                      children: /* @__PURE__ */ jsxs33(
+            children: [
+              (edge.start || edge.end) && /* @__PURE__ */ jsxs33("div", { "aria-hidden": true, className: "pointer-events-none sticky top-0 left-0 z-[21] h-0 w-full", children: [
+                /* @__PURE__ */ jsx54(
+                  "div",
+                  {
+                    className: cn(
+                      "absolute top-0 left-0 w-3 bg-gradient-to-r from-foreground/[0.08] to-transparent transition-opacity duration-150",
+                      edge.start ? "opacity-100" : "opacity-0"
+                    ),
+                    style: { height: edge.height }
+                  }
+                ),
+                /* @__PURE__ */ jsx54(
+                  "div",
+                  {
+                    className: cn(
+                      "absolute top-0 right-0 w-3 bg-gradient-to-l from-foreground/[0.08] to-transparent transition-opacity duration-150",
+                      edge.end ? "opacity-100" : "opacity-0"
+                    ),
+                    style: { height: edge.height }
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ jsxs33(
+                "table",
+                {
+                  className: cn(tableLayout === "auto" && "min-w-[920px]"),
+                  style: {
+                    // `content` uses the automatic algorithm but stays 100% wide; a
+                    // greedy spacer column (below) soaks up the slack so the data
+                    // columns collapse to their content width while the table fills.
+                    tableLayout: tableLayout === "fixed" ? "fixed" : "auto",
+                    width: "100%"
+                  },
+                  children: [
+                    tableLayout === "fixed" && !isEmpty && /* @__PURE__ */ jsxs33("colgroup", { children: [
+                      hasExpand ? /* @__PURE__ */ jsx54("col", { style: { width: 40 } }) : null,
+                      columns.map((col) => /* @__PURE__ */ jsx54("col", { style: colWidthStyle(col) }, col.key)),
+                      hasAction ? /* @__PURE__ */ jsx54("col", { style: actionInFlow ? void 0 : { width: 0 } }) : null
+                    ] }),
+                    /* @__PURE__ */ jsx54(
+                      "thead",
+                      {
+                        className: cn(
+                          headerStyle === "surface" && "bg-muted/35",
+                          headerStyle === "minimal" && "bg-transparent",
+                          theadClassName
+                        ),
+                        children: /* @__PURE__ */ jsxs33(
+                          "tr",
+                          {
+                            className: cn(
+                              "border-b",
+                              headerStyle === "surface" ? "border-border" : "border-border/70"
+                            ),
+                            children: [
+                              hasExpand ? /* @__PURE__ */ jsx54("th", { className: cn(headPad, "w-10 p-0"), "aria-hidden": true }) : null,
+                              columns.map((col, colIndex) => {
+                                const sortable = col.sorter != null && col.sorter !== false;
+                                const activeOrder = sortState?.columnKey === col.key ? sortState.order : null;
+                                const align = col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left";
+                                return /* @__PURE__ */ jsx54(
+                                  "th",
+                                  {
+                                    style: col.cellStyle,
+                                    "aria-sort": !sortable ? void 0 : activeOrder === "ascend" ? "ascending" : activeOrder === "descend" ? "descending" : "none",
+                                    className: cn(
+                                      padFor(headPad, colIndex),
+                                      headText,
+                                      "whitespace-nowrap align-middle",
+                                      align,
+                                      // Width hints live in `cellClassName`; see `isEmpty`.
+                                      !isEmpty && col.cellClassName
+                                    ),
+                                    children: sortable ? /* @__PURE__ */ jsxs33(
+                                      "button",
+                                      {
+                                        type: "button",
+                                        onClick: () => setSort(
+                                          nextSortOrder(
+                                            sortState,
+                                            col.key,
+                                            col.sortDirections ?? ["ascend", "descend"]
+                                          )
+                                        ),
+                                        className: cn(
+                                          // Inherits the header's own type styling rather than
+                                          // restating it, so a sortable header is visually
+                                          // identical to a plain one apart from the glyph.
+                                          //
+                                          // Deliberately NOT truncating: a plain header does
+                                          // not, so a sortable one that did would ellipsise
+                                          // names the column beside it shows in full.
+                                          // A bare <button>, so Preflight's `font: inherit`
+                                          // already hands it the header's own type. The
+                                          // `text-[inherit]` that used to be here did nothing
+                                          // for size — Tailwind reads `text-[<non-length>]` as
+                                          // a colour — and only looked like it worked because
+                                          // nothing here sets a competing font-size.
+                                          "-mx-1 inline-flex items-center whitespace-nowrap rounded px-1 py-0.5 transition-colors",
+                                          "hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                          activeOrder && "text-foreground",
+                                          // The glyph follows the text, so on a right-aligned
+                                          // column it has to lead instead — otherwise it sits
+                                          // between the label and the numbers it describes.
+                                          col.align === "right" && "flex-row-reverse [&>svg]:ml-0 [&>svg]:mr-1.5"
+                                        ),
+                                        children: [
+                                          col.header,
+                                          /* @__PURE__ */ jsx54(SortIndicator, { order: activeOrder })
+                                        ]
+                                      }
+                                    ) : col.header
+                                  },
+                                  col.key
+                                );
+                              }),
+                              hasSpacer ? /* @__PURE__ */ jsx54("th", { className: "w-full p-0", "aria-hidden": true }) : null,
+                              actionReserved ? /* @__PURE__ */ jsx54("th", { className: "w-px p-0", "aria-hidden": true }) : null,
+                              hasAction ? /* @__PURE__ */ jsx54("th", { className: cn("sticky right-0 z-[1] p-0", !actionInFlow && "w-0"), "aria-hidden": true }) : null
+                            ]
+                          }
+                        )
+                      }
+                    ),
+                    /* @__PURE__ */ jsx54("tbody", { children: isLoading ? (
+                      // The placeholder row mirrors the real row's cells exactly: one
+                      // per column, carrying that column's own width, alignment and
+                      // sticky classes, plus the same expand / spacer / action cells.
+                      //
+                      // It used to be a generic `TableRowSkeleton` with a cell count
+                      // and nothing else. With `tableLayout="content"` the real row
+                      // also carries a greedy spacer cell, so the skeleton was one cell
+                      // short: the last shimmer stretched across the spacer's slot and
+                      // the placeholder columns stopped lining up with the headers
+                      // above them — which reads as a column missing while loading.
+                      Array.from({ length: skeletonRows }).map((_, r) => /* @__PURE__ */ jsxs33(
                         "tr",
                         {
                           className: cn(
-                            "border-b",
-                            headerStyle === "surface" ? "border-border" : "border-border/70"
+                            "border-b border-border/60",
+                            comfortable && "min-h-[56px]",
+                            compact && "min-h-[44px]"
                           ),
                           children: [
-                            hasExpand ? /* @__PURE__ */ jsx54("th", { className: cn(headPad, "w-10 p-0"), "aria-hidden": true }) : null,
-                            columns.map((col, colIndex) => {
-                              const sortable = col.sorter != null && col.sorter !== false;
-                              const activeOrder = sortState?.columnKey === col.key ? sortState.order : null;
-                              const align = col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left";
-                              return /* @__PURE__ */ jsx54(
-                                "th",
+                            hasExpand ? /* @__PURE__ */ jsx54("td", { className: cn(cellPad, "w-10") }) : null,
+                            columns.map((col, c) => /* @__PURE__ */ jsx54(
+                              "td",
+                              {
+                                style: col.cellStyle,
+                                className: cn(
+                                  padFor(cellPad, c),
+                                  "align-middle overflow-hidden",
+                                  col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left",
+                                  col.cellClassName
+                                ),
+                                children: /* @__PURE__ */ jsx54(
+                                  Shimmer,
+                                  {
+                                    className: cn(
+                                      "inline-block h-3.5 max-w-full",
+                                      c === 0 ? "w-20" : c === columns.length - 1 ? "w-14" : "w-28"
+                                    )
+                                  }
+                                )
+                              },
+                              col.key
+                            )),
+                            hasSpacer ? /* @__PURE__ */ jsx54("td", { className: "p-0", "aria-hidden": true }) : null,
+                            actionReserved ? /* @__PURE__ */ jsx54("td", { className: "w-px p-0", "aria-hidden": true }) : null,
+                            hasAction ? /* @__PURE__ */ jsx54("td", { className: cn("sticky right-0 z-[1] p-0", !actionInFlow && "w-0"), "aria-hidden": true }) : null
+                          ]
+                        },
+                        r
+                      ))
+                    ) : paginated.length === 0 ? /* @__PURE__ */ jsx54("tr", { children: /* @__PURE__ */ jsx54("td", { colSpan: totalColSpan, children: /* @__PURE__ */ jsx54(EmptyState, { title: emptyTitle, description: emptyDescription }) }) }) : paginated.flatMap((row, i) => [
+                      /* @__PURE__ */ jsxs33(
+                        "tr",
+                        {
+                          className: cn(
+                            "group transition-colors duration-150 border-b border-border/60 last:border-b-0",
+                            comfortable && "min-h-[56px]",
+                            compact && "min-h-[44px]",
+                            "hover:bg-muted/40 dark:hover:bg-muted/25",
+                            hasAction && "hover:shadow-[0_1px_0_rgba(0,0,0,0.04)] dark:hover:shadow-none",
+                            // Clickable rows read as clickable, and show a focus ring
+                            // when reached by keyboard. `focus-visible` only, so a
+                            // mouse click does not leave a ring behind on the row.
+                            onRowClick && "cursor-pointer focus-visible:outline-none focus-visible:bg-muted/40 dark:focus-visible:bg-muted/25",
+                            // An open row takes its panel's background and drops the
+                            // divider beneath it, so the row and its detail read as one
+                            // block. Hover is pinned to the same value, or moving the
+                            // mouse over an open row would make it flicker away from
+                            // the panel it belongs to.
+                            rowExpanded(row, i) && "border-b-0 bg-muted/40 hover:bg-muted/40 dark:bg-muted/25 dark:hover:bg-muted/25"
+                          ),
+                          tabIndex: onRowClick ? 0 : void 0,
+                          onClick: onRowClick ? (e) => {
+                            if (!isRowClickTarget(e.target, e.currentTarget)) return;
+                            onRowClick(row, i);
+                          } : void 0,
+                          onKeyDown: onRowClick ? (e) => {
+                            if (e.key !== "Enter" && e.key !== " ") return;
+                            if (e.target !== e.currentTarget) return;
+                            e.preventDefault();
+                            onRowClick(row, i);
+                          } : void 0,
+                          children: [
+                            hasExpand ? /* @__PURE__ */ jsx54("td", { className: cn(cellPad, "w-10 align-middle"), children: expandable.isExpandable?.(row, i) ?? true ? /* @__PURE__ */ jsx54(
+                              "button",
+                              {
+                                type: "button",
+                                "aria-expanded": rowExpanded(row, i),
+                                "aria-label": expandable.toggleLabel ?? "Toggle row details",
+                                onClick: () => toggleExpanded(rowKeys[i], row, i),
+                                className: "inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                children: /* @__PURE__ */ jsx54(
+                                  ChevronDown7,
+                                  {
+                                    className: cn(
+                                      "h-3.5 w-3.5 transition-transform duration-150",
+                                      rowExpanded(row, i) && "rotate-180"
+                                    )
+                                  }
+                                )
+                              }
+                            ) : null }) : null,
+                            columns.map((col, colIndex) => /* @__PURE__ */ jsx54(
+                              "td",
+                              {
+                                style: col.cellStyle,
+                                className: cn(
+                                  padFor(cellPad, colIndex),
+                                  "align-middle",
+                                  comfortable ? cn(
+                                    "text-[13px] leading-snug",
+                                    !col.wrap && "whitespace-nowrap"
+                                  ) : compact ? cn(
+                                    "text-[13px] leading-tight",
+                                    !col.wrap && "whitespace-nowrap",
+                                    "overflow-hidden"
+                                  ) : "whitespace-nowrap overflow-hidden",
+                                  col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left",
+                                  col.cellClassName
+                                ),
+                                children: col.render(row, i)
+                              },
+                              col.key
+                            )),
+                            hasSpacer ? /* @__PURE__ */ jsx54("td", { className: "p-0", "aria-hidden": true }) : null,
+                            actionReserved ? reservedActionCell(row, i) : null,
+                            actionInFlow ? (
+                              // Always shown: a real cell sized to the action, pinned to
+                              // the right edge, so the table lays its columns out beside
+                              // it and nothing sits underneath. Opaque in the row's own
+                              // colour (the hover tint pre-blended onto the card, as the
+                              // sticky cells use) so cells scrolled beneath it never show
+                              // through. The fade off its left edge shows only while
+                              // there is more table to the right (`scrolled-end`), which
+                              // is when cells pass under it.
+                              /* @__PURE__ */ jsx54(
+                                "td",
                                 {
-                                  style: col.cellStyle,
-                                  "aria-sort": !sortable ? void 0 : activeOrder === "ascend" ? "ascending" : activeOrder === "descend" ? "descending" : "none",
-                                  className: cn(
-                                    padFor(headPad, colIndex),
-                                    headText,
-                                    "whitespace-nowrap align-middle",
-                                    align,
-                                    // Width hints live in `cellClassName`; see `isEmpty`.
-                                    !isEmpty && col.cellClassName
-                                  ),
-                                  children: sortable ? /* @__PURE__ */ jsxs33(
+                                  className: "sticky right-0 z-[2] p-0 pl-3 align-middle bg-(--row-action-bg) [--row-action-bg:var(--card)] group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_40%,var(--card))] dark:group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_25%,var(--card))] before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-[linear-gradient(to_left,var(--row-action-bg),transparent)] before:opacity-0 before:transition-opacity before:duration-200 group-data-[scrolled-end=true]/table-scroll:before:opacity-100",
+                                  style: { paddingRight: actionGutter },
+                                  children: /* @__PURE__ */ jsx54("span", { className: "flex items-center justify-end whitespace-nowrap", children: rowAction != null ? typeof rowAction === "function" ? rowAction(row, i) : rowAction : /* @__PURE__ */ jsx54(
                                     "button",
                                     {
                                       type: "button",
-                                      onClick: () => setSort(
-                                        nextSortOrder(
-                                          sortState,
-                                          col.key,
-                                          col.sortDirections ?? ["ascend", "descend"]
-                                        )
-                                      ),
+                                      onClick: () => rowCta?.onClick?.(row),
                                       className: cn(
-                                        // Inherits the header's own type styling rather than
-                                        // restating it, so a sortable header is visually
-                                        // identical to a plain one apart from the glyph.
-                                        //
-                                        // Deliberately NOT truncating: a plain header does
-                                        // not, so a sortable one that did would ellipsise
-                                        // names the column beside it shows in full.
-                                        // A bare <button>, so Preflight's `font: inherit`
-                                        // already hands it the header's own type. The
-                                        // `text-[inherit]` that used to be here did nothing
-                                        // for size — Tailwind reads `text-[<non-length>]` as
-                                        // a colour — and only looked like it worked because
-                                        // nothing here sets a competing font-size.
-                                        "-mx-1 inline-flex items-center whitespace-nowrap rounded px-1 py-0.5 transition-colors",
-                                        "hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                        activeOrder && "text-foreground",
-                                        // The glyph follows the text, so on a right-aligned
-                                        // column it has to lead instead — otherwise it sits
-                                        // between the label and the numbers it describes.
-                                        col.align === "right" && "flex-row-reverse [&>svg]:ml-0 [&>svg]:mr-1.5"
+                                        "inline-flex items-center font-medium text-foreground bg-card rounded-lg border border-border hover:border-muted-foreground/50 whitespace-nowrap",
+                                        elevation.control,
+                                        compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-[12px]"
                                       ),
-                                      children: [
-                                        col.header,
-                                        /* @__PURE__ */ jsx54(SortIndicator, { order: activeOrder })
-                                      ]
+                                      children: rowCta?.label
                                     }
-                                  ) : col.header
-                                },
-                                col.key
-                              );
-                            }),
-                            hasSpacer ? /* @__PURE__ */ jsx54("th", { className: "w-full p-0", "aria-hidden": true }) : null,
-                            actionReserved ? /* @__PURE__ */ jsx54("th", { className: "w-px p-0", "aria-hidden": true }) : null,
-                            hasAction ? /* @__PURE__ */ jsx54("th", { className: cn("sticky right-0 z-[1] p-0", !actionInFlow && "w-0"), "aria-hidden": true }) : null
-                          ]
-                        }
-                      )
-                    }
-                  ),
-                  /* @__PURE__ */ jsx54("tbody", { children: isLoading ? (
-                    // The placeholder row mirrors the real row's cells exactly: one
-                    // per column, carrying that column's own width, alignment and
-                    // sticky classes, plus the same expand / spacer / action cells.
-                    //
-                    // It used to be a generic `TableRowSkeleton` with a cell count
-                    // and nothing else. With `tableLayout="content"` the real row
-                    // also carries a greedy spacer cell, so the skeleton was one cell
-                    // short: the last shimmer stretched across the spacer's slot and
-                    // the placeholder columns stopped lining up with the headers
-                    // above them — which reads as a column missing while loading.
-                    Array.from({ length: skeletonRows }).map((_, r) => /* @__PURE__ */ jsxs33(
-                      "tr",
-                      {
-                        className: cn(
-                          "border-b border-border/60",
-                          comfortable && "min-h-[56px]",
-                          compact && "min-h-[44px]"
-                        ),
-                        children: [
-                          hasExpand ? /* @__PURE__ */ jsx54("td", { className: cn(cellPad, "w-10") }) : null,
-                          columns.map((col, c) => /* @__PURE__ */ jsx54(
-                            "td",
-                            {
-                              style: col.cellStyle,
-                              className: cn(
-                                padFor(cellPad, c),
-                                "align-middle overflow-hidden",
-                                col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left",
-                                col.cellClassName
-                              ),
-                              children: /* @__PURE__ */ jsx54(
-                                Shimmer,
-                                {
-                                  className: cn(
-                                    "inline-block h-3.5 max-w-full",
-                                    c === 0 ? "w-20" : c === columns.length - 1 ? "w-14" : "w-28"
-                                  )
+                                  ) })
                                 }
                               )
-                            },
-                            col.key
-                          )),
-                          hasSpacer ? /* @__PURE__ */ jsx54("td", { className: "p-0", "aria-hidden": true }) : null,
-                          actionReserved ? /* @__PURE__ */ jsx54("td", { className: "w-px p-0", "aria-hidden": true }) : null,
-                          hasAction ? /* @__PURE__ */ jsx54("td", { className: cn("sticky right-0 z-[1] p-0", !actionInFlow && "w-0"), "aria-hidden": true }) : null
-                        ]
-                      },
-                      r
-                    ))
-                  ) : paginated.length === 0 ? /* @__PURE__ */ jsx54("tr", { children: /* @__PURE__ */ jsx54("td", { colSpan: totalColSpan, children: /* @__PURE__ */ jsx54(EmptyState, { title: emptyTitle, description: emptyDescription }) }) }) : paginated.flatMap((row, i) => [
-                    /* @__PURE__ */ jsxs33(
-                      "tr",
-                      {
-                        className: cn(
-                          "group transition-colors duration-150 border-b border-border/60 last:border-b-0",
-                          comfortable && "min-h-[56px]",
-                          compact && "min-h-[44px]",
-                          "hover:bg-muted/40 dark:hover:bg-muted/25",
-                          hasAction && "hover:shadow-[0_1px_0_rgba(0,0,0,0.04)] dark:hover:shadow-none",
-                          // Clickable rows read as clickable, and show a focus ring
-                          // when reached by keyboard. `focus-visible` only, so a
-                          // mouse click does not leave a ring behind on the row.
-                          onRowClick && "cursor-pointer focus-visible:outline-none focus-visible:bg-muted/40 dark:focus-visible:bg-muted/25",
-                          // An open row takes its panel's background and drops the
-                          // divider beneath it, so the row and its detail read as one
-                          // block. Hover is pinned to the same value, or moving the
-                          // mouse over an open row would make it flicker away from
-                          // the panel it belongs to.
-                          rowExpanded(row, i) && "border-b-0 bg-muted/40 hover:bg-muted/40 dark:bg-muted/25 dark:hover:bg-muted/25"
-                        ),
-                        tabIndex: onRowClick ? 0 : void 0,
-                        onClick: onRowClick ? (e) => {
-                          if (!isRowClickTarget(e.target, e.currentTarget)) return;
-                          onRowClick(row, i);
-                        } : void 0,
-                        onKeyDown: onRowClick ? (e) => {
-                          if (e.key !== "Enter" && e.key !== " ") return;
-                          if (e.target !== e.currentTarget) return;
-                          e.preventDefault();
-                          onRowClick(row, i);
-                        } : void 0,
-                        children: [
-                          hasExpand ? /* @__PURE__ */ jsx54("td", { className: cn(cellPad, "w-10 align-middle"), children: expandable.isExpandable?.(row, i) ?? true ? /* @__PURE__ */ jsx54(
-                            "button",
-                            {
-                              type: "button",
-                              "aria-expanded": rowExpanded(row, i),
-                              "aria-label": expandable.toggleLabel ?? "Toggle row details",
-                              onClick: () => toggleExpanded(rowKeys[i], row, i),
-                              className: "inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              children: /* @__PURE__ */ jsx54(
-                                ChevronDown7,
-                                {
-                                  className: cn(
-                                    "h-3.5 w-3.5 transition-transform duration-150",
-                                    rowExpanded(row, i) && "rotate-180"
-                                  )
-                                }
-                              )
-                            }
-                          ) : null }) : null,
-                          columns.map((col, colIndex) => /* @__PURE__ */ jsx54(
-                            "td",
-                            {
-                              style: col.cellStyle,
-                              className: cn(
-                                padFor(cellPad, colIndex),
-                                "align-middle",
-                                comfortable ? cn(
-                                  "text-[13px] leading-snug",
-                                  !col.wrap && "whitespace-nowrap"
-                                ) : compact ? cn(
-                                  "text-[13px] leading-tight",
-                                  !col.wrap && "whitespace-nowrap",
-                                  "overflow-hidden"
-                                ) : "whitespace-nowrap overflow-hidden",
-                                col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left",
-                                col.cellClassName
-                              ),
-                              children: col.render(row, i)
-                            },
-                            col.key
-                          )),
-                          hasSpacer ? /* @__PURE__ */ jsx54("td", { className: "p-0", "aria-hidden": true }) : null,
-                          actionReserved ? reservedActionCell(row, i) : null,
-                          actionInFlow ? (
-                            // Always shown: a real cell sized to the action, pinned to
-                            // the right edge, so the table lays its columns out beside
-                            // it and nothing sits underneath. Opaque in the row's own
-                            // colour (the hover tint pre-blended onto the card, as the
-                            // sticky cells use) so cells scrolled beneath it never show
-                            // through. The fade off its left edge shows only while
-                            // there is more table to the right (`scrolled-end`), which
-                            // is when cells pass under it.
-                            /* @__PURE__ */ jsx54(
-                              "td",
-                              {
-                                className: "sticky right-0 z-[2] p-0 pl-3 align-middle bg-(--row-action-bg) [--row-action-bg:var(--card)] group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_40%,var(--card))] dark:group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_25%,var(--card))] before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-[linear-gradient(to_left,var(--row-action-bg),transparent)] before:opacity-0 before:transition-opacity before:duration-200 group-data-[scrolled-end=true]/table-scroll:before:opacity-100",
-                                style: { paddingRight: actionGutter },
-                                children: /* @__PURE__ */ jsx54("span", { className: "flex items-center justify-end whitespace-nowrap", children: rowAction != null ? typeof rowAction === "function" ? rowAction(row, i) : rowAction : /* @__PURE__ */ jsx54(
-                                  "button",
-                                  {
-                                    type: "button",
-                                    onClick: () => rowCta?.onClick?.(row),
-                                    className: cn(
-                                      "inline-flex items-center font-medium text-foreground bg-card rounded-lg border border-border hover:border-muted-foreground/50 whitespace-nowrap",
-                                      elevation.control,
-                                      compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-[12px]"
-                                    ),
-                                    children: rowCta?.label
-                                  }
-                                ) })
-                              }
-                            )
-                          ) : hasAction ? (
-                            // Zero-width sticky cell pinned to the right edge of the
-                            // viewport. Its children are positioned absolutely so they
-                            // float over the row (out of the 0-width cell) — the action
-                            // stays in view while scrolling and nothing trails the last
-                            // data column. Everything is revealed on hover only.
-                            /* @__PURE__ */ jsx54("td", { className: "sticky right-0 z-[1] w-0 p-0 align-middle", children: /* @__PURE__ */ jsx54(
-                              "span",
-                              {
-                                className: "pointer-events-none absolute inset-y-0 right-0 z-[1] flex items-center pl-8 opacity-0 transition-opacity duration-150 [--row-action-bg:var(--card)] group-hover:opacity-100 group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_40%,var(--card))] group-has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100 dark:group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_25%,var(--card))]",
-                                style: {
-                                  paddingRight: actionGutter,
-                                  backgroundImage: "linear-gradient(to right, transparent, var(--row-action-bg) 2rem)"
-                                },
-                                children: /* @__PURE__ */ jsx54("span", { className: "pointer-events-auto inline-flex items-center", children: rowAction != null ? typeof rowAction === "function" ? rowAction(row, i) : rowAction : /* @__PURE__ */ jsx54(
-                                  "button",
-                                  {
-                                    type: "button",
-                                    onClick: () => rowCta?.onClick?.(row),
-                                    className: cn(
-                                      "inline-flex items-center font-medium text-foreground bg-card rounded-lg border border-border hover:border-muted-foreground/50 whitespace-nowrap",
-                                      elevation.control,
-                                      compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-[12px]"
-                                    ),
-                                    children: rowCta?.label
-                                  }
-                                ) })
-                              }
-                            ) })
-                          ) : null
-                        ]
-                      },
-                      rowKeys[i]
-                    ),
-                    // The panel spans every column, including the toggle, spacer and
-                    // action cells, so it reads as one band under its row rather
-                    // than as a cell inside the grid.
-                    rowExpanded(row, i) ? /* @__PURE__ */ jsx54(
-                      "tr",
-                      {
-                        className: "border-b border-border/60 bg-muted/40 last:border-b-0 dark:bg-muted/25",
-                        children: /* @__PURE__ */ jsx54("td", { colSpan: totalColSpan, className: "p-0 align-top", children: /* @__PURE__ */ jsxs33(
-                          "div",
-                          {
-                            className: "relative",
-                            style: { paddingLeft: expandIndent, paddingRight: cellPadLeft },
-                            children: [
-                              /* @__PURE__ */ jsx54(
+                            ) : hasAction ? (
+                              // Zero-width sticky cell pinned to the right edge of the
+                              // viewport. Its children are positioned absolutely so they
+                              // float over the row (out of the 0-width cell) — the action
+                              // stays in view while scrolling and nothing trails the last
+                              // data column. Everything is revealed on hover only.
+                              /* @__PURE__ */ jsx54("td", { className: "sticky right-0 z-[1] w-0 p-0 align-middle", children: /* @__PURE__ */ jsx54(
                                 "span",
                                 {
-                                  "aria-hidden": true,
-                                  className: "absolute top-0 bottom-4 w-px bg-border",
-                                  style: { left: expandGuideLeft }
+                                  className: "pointer-events-none absolute inset-y-0 right-0 z-[1] flex items-center pl-8 opacity-0 transition-opacity duration-150 [--row-action-bg:var(--card)] group-hover:opacity-100 group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_40%,var(--card))] group-has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100 dark:group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_25%,var(--card))]",
+                                  style: {
+                                    paddingRight: actionGutter,
+                                    backgroundImage: "linear-gradient(to right, transparent, var(--row-action-bg) 2rem)"
+                                  },
+                                  children: /* @__PURE__ */ jsx54("span", { className: "pointer-events-auto inline-flex items-center", children: rowAction != null ? typeof rowAction === "function" ? rowAction(row, i) : rowAction : /* @__PURE__ */ jsx54(
+                                    "button",
+                                    {
+                                      type: "button",
+                                      onClick: () => rowCta?.onClick?.(row),
+                                      className: cn(
+                                        "inline-flex items-center font-medium text-foreground bg-card rounded-lg border border-border hover:border-muted-foreground/50 whitespace-nowrap",
+                                        elevation.control,
+                                        compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-[12px]"
+                                      ),
+                                      children: rowCta?.label
+                                    }
+                                  ) })
                                 }
-                              ),
-                              expandable.render(row, i)
-                            ]
-                          }
-                        ) })
-                      },
-                      `${rowKeys[i]}__panel`
-                    ) : null
-                  ]) })
-                ]
-              }
-            )
+                              ) })
+                            ) : null
+                          ]
+                        },
+                        rowKeys[i]
+                      ),
+                      // The panel spans every column, including the toggle, spacer and
+                      // action cells, so it reads as one band under its row rather
+                      // than as a cell inside the grid.
+                      rowExpanded(row, i) ? /* @__PURE__ */ jsx54(
+                        "tr",
+                        {
+                          className: "border-b border-border/60 bg-muted/40 last:border-b-0 dark:bg-muted/25",
+                          children: /* @__PURE__ */ jsx54("td", { colSpan: totalColSpan, className: "p-0 align-top", children: /* @__PURE__ */ jsxs33(
+                            "div",
+                            {
+                              className: "relative",
+                              style: { paddingLeft: expandIndent, paddingRight: cellPadLeft },
+                              children: [
+                                /* @__PURE__ */ jsx54(
+                                  "span",
+                                  {
+                                    "aria-hidden": true,
+                                    className: "absolute top-0 bottom-4 w-px bg-border",
+                                    style: { left: expandGuideLeft }
+                                  }
+                                ),
+                                expandable.render(row, i)
+                              ]
+                            }
+                          ) })
+                        },
+                        `${rowKeys[i]}__panel`
+                      ) : null
+                    ]) })
+                  ]
+                }
+              )
+            ]
           }
         ),
         pager.showFooter && !isLoading && paginated.length > 0 && /* @__PURE__ */ jsx54(
@@ -5280,7 +5362,7 @@ function DataCardList({
 }
 
 // src/copyable-cell.tsx
-import { useEffect as useEffect4, useRef as useRef6, useState as useState11 } from "react";
+import { useEffect as useEffect5, useRef as useRef6, useState as useState11 } from "react";
 import { Check as Check9, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { jsx as jsx57, jsxs as jsxs36 } from "react/jsx-runtime";
@@ -5300,7 +5382,7 @@ function CopyableCell({
 }) {
   const [copied, setCopied] = useState11(false);
   const timer = useRef6(null);
-  useEffect4(
+  useEffect5(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
     },
@@ -5435,7 +5517,7 @@ function CopyableCell({
 }
 
 // src/copy-button.tsx
-import { forwardRef as forwardRef42, useEffect as useEffect5, useRef as useRef7, useState as useState12 } from "react";
+import { forwardRef as forwardRef42, useEffect as useEffect6, useRef as useRef7, useState as useState12 } from "react";
 import { Check as Check10, Copy as Copy2 } from "lucide-react";
 import { toast as toast2 } from "sonner";
 import { jsx as jsx58 } from "react/jsx-runtime";
@@ -5460,7 +5542,7 @@ var CopyButton = forwardRef42(
   }, ref) => {
     const [copied, setCopied] = useState12(false);
     const timer = useRef7(null);
-    useEffect5(
+    useEffect6(
       () => () => {
         if (timer.current) clearTimeout(timer.current);
       },
@@ -5506,7 +5588,7 @@ var CopyButton = forwardRef42(
 CopyButton.displayName = "CopyButton";
 
 // src/rotating-search-input.tsx
-import { useEffect as useEffect6, useMemo as useMemo7, useRef as useRef8, useState as useState13 } from "react";
+import { useEffect as useEffect7, useMemo as useMemo7, useRef as useRef8, useState as useState13 } from "react";
 import { Search as Search4 } from "lucide-react";
 import { jsx as jsx59, jsxs as jsxs37 } from "react/jsx-runtime";
 var WORD_HEIGHT = 20;
@@ -5525,11 +5607,11 @@ function RotatingSearchInput({
   const [index, setIndex] = useState13(0);
   const [withTransition, setWithTransition] = useState13(true);
   const latestOnSearch = useRef8(onSearch);
-  useEffect6(() => {
+  useEffect7(() => {
     latestOnSearch.current = onSearch;
   }, [onSearch]);
   const debouncedRef = useRef8(null);
-  useEffect6(() => {
+  useEffect7(() => {
     let timeout = null;
     const debounced = (val) => {
       if (timeout) clearTimeout(timeout);
@@ -5541,7 +5623,7 @@ function RotatingSearchInput({
     debouncedRef.current = debounced;
     return () => debounced.cancel();
   }, [debounceDelay]);
-  useEffect6(() => {
+  useEffect7(() => {
     if (value === void 0) return;
     const timer = setTimeout(() => setInternalValue(value), 0);
     return () => clearTimeout(timer);
@@ -5551,7 +5633,7 @@ function RotatingSearchInput({
     [words]
   );
   const rotates = words.length > 1;
-  useEffect6(() => {
+  useEffect7(() => {
     const timer = setTimeout(() => {
       setWithTransition(false);
       setIndex(0);
@@ -5559,7 +5641,7 @@ function RotatingSearchInput({
     return () => clearTimeout(timer);
   }, [words.length]);
   const justSnapped = useRef8(false);
-  useEffect6(() => {
+  useEffect7(() => {
     if (!rotates) return;
     if (index >= words.length) {
       const timer2 = setTimeout(() => {
@@ -5621,7 +5703,7 @@ function RotatingSearchInput({
 }
 
 // src/column-manager.tsx
-import { useCallback as useCallback3, useEffect as useEffect7, useMemo as useMemo8, useState as useState14 } from "react";
+import { useCallback as useCallback3, useEffect as useEffect8, useMemo as useMemo8, useState as useState14 } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -5853,7 +5935,7 @@ function ColumnManager({
 function useColumnPreferences(defaultOrder, { storageKey } = {}) {
   const defaultKey = defaultOrder.join("|");
   const [prefs, setPrefs] = useState14({ order: defaultOrder, hidden: [] });
-  useEffect7(() => {
+  useEffect8(() => {
     if (!storageKey || typeof window === "undefined") return;
     try {
       const raw = window.localStorage.getItem(storageKey);
@@ -5932,20 +6014,30 @@ function applyColumnPreferences(columns, { order, hidden } = {}, pinnedKeys = ["
 // src/page-header.tsx
 import { jsx as jsx61, jsxs as jsxs39 } from "react/jsx-runtime";
 function PageHeader({ title, titleAriaLabel, subtitle, actions, className }) {
-  return /* @__PURE__ */ jsxs39("div", { className: cn("flex items-start justify-between mb-6", className), children: [
-    /* @__PURE__ */ jsxs39("div", { children: [
-      /* @__PURE__ */ jsx61(
-        "h1",
-        {
-          className: "text-xl font-semibold text-foreground tracking-tight flex items-center gap-2.5 flex-wrap",
-          ...titleAriaLabel ? { "aria-label": titleAriaLabel } : {},
-          children: title
-        }
+  return /* @__PURE__ */ jsxs39(
+    "div",
+    {
+      className: cn(
+        "flex items-start justify-between mb-6",
+        "max-sm:flex-col max-sm:gap-3 sm:max-lg:flex-wrap sm:max-lg:gap-x-4 sm:max-lg:gap-y-3",
+        className
       ),
-      subtitle && /* @__PURE__ */ jsx61("p", { className: "text-sm text-muted-foreground mt-0.5", children: subtitle })
-    ] }),
-    actions && /* @__PURE__ */ jsx61("div", { className: "flex items-center gap-2", children: actions })
-  ] });
+      children: [
+        /* @__PURE__ */ jsxs39("div", { className: "max-lg:min-w-0", children: [
+          /* @__PURE__ */ jsx61(
+            "h1",
+            {
+              className: "text-xl font-semibold text-foreground tracking-tight flex items-center gap-2.5 flex-wrap",
+              ...titleAriaLabel ? { "aria-label": titleAriaLabel } : {},
+              children: title
+            }
+          ),
+          subtitle && /* @__PURE__ */ jsx61("p", { className: "text-sm text-muted-foreground mt-0.5", children: subtitle })
+        ] }),
+        actions && /* @__PURE__ */ jsx61("div", { className: "flex items-center gap-2 max-lg:flex-wrap max-lg:[&>div]:flex-wrap", children: actions })
+      ]
+    }
+  );
 }
 
 // src/code.tsx
@@ -6471,7 +6563,7 @@ function CalendarDayButton({
 }
 
 // src/date-picker.tsx
-import { useState as useState16, useRef as useRef10, useEffect as useEffect9, useMemo as useMemo9, useCallback as useCallback5 } from "react";
+import { useState as useState16, useRef as useRef10, useEffect as useEffect10, useMemo as useMemo9, useCallback as useCallback5 } from "react";
 import { createPortal } from "react-dom";
 import { RemoveScroll as RemoveScroll2 } from "react-remove-scroll";
 import { ChevronLeft as ChevronLeft6, ChevronRight as ChevronRight9, ChevronDown as ChevronDown9, CalendarDays } from "lucide-react";
@@ -6560,7 +6652,7 @@ function TimeColumn({
   const ref = useRef10(null);
   const index = items.indexOf(selected);
   const scrolledRef = useRef10(false);
-  useEffect9(() => {
+  useEffect10(() => {
     const el = ref.current;
     if (!el || index < 0) return;
     el.scrollTo({
@@ -6639,10 +6731,10 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
   const [mounted, setMounted] = useState16(false);
   const triggerRef = useRef10(null);
   const panelRef = useRef10(null);
-  useEffect9(() => {
+  useEffect10(() => {
     setMounted(true);
   }, []);
-  useEffect9(() => {
+  useEffect10(() => {
     if (parsed) {
       setViewYear(parsed.y);
       setViewMonth(parsed.m);
@@ -6675,7 +6767,7 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
     setYearMenu(false);
     setMonthMenu(false);
   }
-  useEffect9(() => {
+  useEffect10(() => {
     if (!open) return;
     function handler(e) {
       const inTrigger = triggerRef.current?.contains(e.target);
@@ -7677,13 +7769,13 @@ function AttentionListTemplate({ title, items, className }) {
 // src/sonner.tsx
 import { useTheme } from "next-themes";
 import { Toaster as Sonner } from "sonner";
-import { useEffect as useEffect10, useState as useState17 } from "react";
+import { useEffect as useEffect11, useState as useState17 } from "react";
 import { toast as toast3 } from "sonner";
 import { jsx as jsx70 } from "react/jsx-runtime";
 function Toaster({ theme, ...props }) {
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState17(false);
-  useEffect10(() => setMounted(true), []);
+  useEffect11(() => setMounted(true), []);
   const resolved = theme ?? (mounted && resolvedTheme === "dark" ? "dark" : "light");
   return /* @__PURE__ */ jsx70(
     Sonner,
@@ -9197,7 +9289,7 @@ import {
   forwardRef as forwardRef57,
   useCallback as useCallback11,
   useContext as useContext4,
-  useEffect as useEffect16,
+  useEffect as useEffect17,
   useId as useId4,
   useMemo as useMemo12,
   useRef as useRef16,
@@ -9337,7 +9429,7 @@ function FilterChipGroup({
     },
     [apply]
   );
-  useEffect16(
+  useEffect17(
     () => () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     },
@@ -10456,7 +10548,7 @@ function AddFilterMenu({
     [rows]
   );
   const cursor = selectable.includes(storedCursor) ? storedCursor : selectable[0] ?? -1;
-  useEffect16(() => {
+  useEffect17(() => {
     if (cursor < 0) return;
     listRef.current?.querySelector(`[data-row-index="${cursor}"]`)?.scrollIntoView({ block: "nearest" });
   }, [cursor]);
@@ -10616,12 +10708,12 @@ function FilterToolbar({
   return (
     // `items-start` keeps the actions level with the FIRST line once the chips
     // wrap onto a second.
-    /* @__PURE__ */ jsxs52("div", { className: cn("flex items-start gap-2", className), children: [
-      /* @__PURE__ */ jsxs52("div", { className: "flex min-w-0 flex-1 flex-wrap items-center gap-2", children: [
-        search,
+    /* @__PURE__ */ jsxs52("div", { className: cn("flex items-start gap-2 max-sm:flex-wrap", className), children: [
+      /* @__PURE__ */ jsxs52("div", { className: "flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full", children: [
+        search ? /* @__PURE__ */ jsx81("div", { className: "contents max-sm:block max-sm:w-full max-sm:[&>*]:w-full", children: search }) : null,
         chips ? /* @__PURE__ */ jsx81(FilterChipGroup, { className: "contents", children: chips }) : null
       ] }),
-      actions ? /* @__PURE__ */ jsx81("div", { className: "flex min-h-8 shrink-0 items-center gap-2", children: actions }) : null
+      actions ? /* @__PURE__ */ jsx81("div", { className: "flex min-h-8 shrink-0 flex-wrap items-center gap-2", children: actions }) : null
     ] })
   );
 }
@@ -11011,6 +11103,7 @@ export {
   RadioGroupItem,
   RankedBarListTemplate,
   RotatingSearchInput,
+  SCROLL_FADE_X_CLASSES,
   ScrollArea,
   ScrollBar,
   ScrollLockTakeover,
@@ -11095,6 +11188,7 @@ export {
   useFilterChipState,
   useFlagGroup,
   useForm,
+  useScrollFade,
   useSpotlight
 };
 //# sourceMappingURL=index.js.map
