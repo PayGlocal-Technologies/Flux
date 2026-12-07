@@ -741,7 +741,7 @@ export function DataTable<T>({
    * point of the shadow is to mark the edge that content is passing beneath.
    */
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [edge, setEdge] = useState({ start: false, end: false });
+  const [edge, setEdge] = useState({ start: false, end: false, height: 0 });
 
   const syncEdges = useCallback(() => {
     const el = scrollRef.current;
@@ -752,6 +752,8 @@ export function DataTable<T>({
       // 1px of slack: sub-pixel widths mean scrollLeft rarely reaches `max`
       // exactly, which would leave the end shadow stuck on at full scroll.
       end: max > 1 && el.scrollLeft < max - 1,
+      // The visible height, for the edge shadows (see the strip before the table).
+      height: el.clientHeight,
     });
   }, []);
 
@@ -835,9 +837,6 @@ export function DataTable<T>({
         className
       )}
     >
-      {/* Positioned box for the edge shadows below, which must not scroll with
-          the table. */}
-      <div className="relative">
       {/* scrollbar space always reserved; thumb subtle on hover */}
       <div
         ref={scrollRef}
@@ -863,6 +862,32 @@ export function DataTable<T>({
         )}
         style={{ scrollbarWidth: "thin", scrollbarColor: "var(--border) transparent" }}
       >
+        {/* "More columns this way": a soft shadow on each edge the table can
+            still scroll towards. With the scrollbar thumb hidden until hover,
+            nothing else showed a phone user that a table scrolled at all.
+            A zero-height strip stuck to the scroll area's visible top-left
+            corner holds them, so this element stays the scroll container's
+            first child and nothing that targets it by position (the card's
+            height cap, a caller's sticky header) changes. Shown only while
+            the table overflows, from the same edge state frozenColumn reads. */}
+        {(edge.start || edge.end) && (
+          <div aria-hidden className="pointer-events-none sticky top-0 left-0 z-[21] h-0 w-full">
+            <div
+              className={cn(
+                "absolute top-0 left-0 w-3 bg-gradient-to-r from-foreground/[0.08] to-transparent transition-opacity duration-150",
+                edge.start ? "opacity-100" : "opacity-0"
+              )}
+              style={{ height: edge.height }}
+            />
+            <div
+              className={cn(
+                "absolute top-0 right-0 w-3 bg-gradient-to-l from-foreground/[0.08] to-transparent transition-opacity duration-150",
+                edge.end ? "opacity-100" : "opacity-0"
+              )}
+              style={{ height: edge.height }}
+            />
+          </div>
+        )}
         <table
           className={cn(tableLayout === "auto" && "min-w-[920px]")}
           style={{
@@ -1288,25 +1313,6 @@ export function DataTable<T>({
             )}
           </tbody>
         </table>
-      </div>
-        {/* "More columns this way": a soft shadow on each edge the table can
-            still scroll towards. With the scrollbar thumb hidden until hover,
-            nothing else showed a phone user that a table scrolled at all.
-            Driven by the same edge state as frozenColumn's shadow. */}
-        <div
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-y-0 left-0 z-[3] w-3 bg-gradient-to-r from-foreground/[0.08] to-transparent transition-opacity duration-150",
-            edge.start ? "opacity-100" : "opacity-0"
-          )}
-        />
-        <div
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-y-0 right-0 z-[3] w-3 bg-gradient-to-l from-foreground/[0.08] to-transparent transition-opacity duration-150",
-            edge.end ? "opacity-100" : "opacity-0"
-          )}
-        />
       </div>
 
       {pager.showFooter && !isLoading && paginated.length > 0 && (
