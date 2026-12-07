@@ -9,18 +9,25 @@ import { useEffect, type RefObject } from "react";
  *
  * Without the fade a cut-off item reads as the end of the row, and with the
  * scrollbar hidden nothing else says it scrolls. The mask reads two CSS
- * variables the hook keeps up to date, so a row that fits never fades and the
- * classes stay plain Tailwind (flux ships no stylesheet of its own).
+ * variables the hook keeps up to date, so the classes stay plain Tailwind
+ * (flux ships no stylesheet of its own).
+ *
+ * Every class waits for `data-scroll-overflow="true"`, which the hook sets
+ * only while the row is wider than its box. A row that fits (most rows on a
+ * desktop) gets no scroll container at all: a scroll container also clips
+ * vertically, which would cut off a focused tab's ring.
  */
 export const SCROLL_FADE_X_CLASSES =
-  "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden " +
-  "[mask-image:linear-gradient(to_right,transparent,#000_var(--scroll-fade-start,0px),#000_calc(100%_-_var(--scroll-fade-end,0px)),transparent)]";
+  "data-[scroll-overflow=true]:overflow-x-auto data-[scroll-overflow=true]:[scrollbar-width:none] data-[scroll-overflow=true]:[&::-webkit-scrollbar]:hidden " +
+  "data-[scroll-overflow=true]:[mask-image:linear-gradient(to_right,transparent,#000_var(--scroll-fade-start,0px),#000_calc(100%_-_var(--scroll-fade-end,0px)),transparent)]";
 
 /**
- * Keeps `--scroll-fade-start` and `--scroll-fade-end` on `ref`'s element at
- * `size` px while there is more to scroll that way, else 0px. Written straight
- * to the element's style from scroll and resize callbacks, so scrolling never
- * re-renders the component.
+ * Keeps `data-scroll-overflow` on `ref`'s element ("true" while its content
+ * is wider than it), and `--scroll-fade-start` / `--scroll-fade-end` at `size`
+ * px while there is more to scroll that way, else 0px. Written straight to the
+ * element from scroll and resize callbacks, so scrolling never re-renders the
+ * component. `scrollWidth` reports the content's width whether or not the
+ * element scrolls yet, which is what lets the overflow be detected first.
  */
 export function useScrollFade(
   ref: RefObject<HTMLElement | null>,
@@ -30,6 +37,7 @@ export function useScrollFade(
     const el = ref.current;
     if (!el) return;
     const update = () => {
+      el.dataset.scrollOverflow = String(el.scrollWidth - el.clientWidth > 1);
       const rest = el.scrollWidth - el.clientWidth - el.scrollLeft;
       el.style.setProperty(
         "--scroll-fade-start",

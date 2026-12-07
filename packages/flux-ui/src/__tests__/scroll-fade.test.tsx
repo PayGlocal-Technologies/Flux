@@ -40,12 +40,16 @@ const fade = (el: HTMLElement) => [
 describe("useScrollFade", () => {
   it("fades nothing when the row fits", () => {
     render(<Row scrollWidth={200} clientWidth={200} />);
-    expect(fade(screen.getByTestId("row"))).toEqual(["0px", "0px"]);
+    const row = screen.getByTestId("row");
+    expect(fade(row)).toEqual(["0px", "0px"]);
+    // No scroll container either: the classes wait for this attribute.
+    expect(row.dataset.scrollOverflow).toBe("false");
   });
 
   it("fades the side that still has more to see as the row scrolls", () => {
     render(<Row scrollWidth={600} clientWidth={200} />);
     const row = screen.getByTestId("row");
+    expect(row.dataset.scrollOverflow).toBe("true");
     // At the start: only the end fades.
     expect(fade(row)).toEqual(["0px", "28px"]);
 
