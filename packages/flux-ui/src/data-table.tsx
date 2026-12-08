@@ -387,13 +387,16 @@ export function normalizePagination(
 
   if (pagination.mode === "client") {
     const pageSize = pagination.pageSize ?? 10;
+    const totalPages = Math.max(1, Math.ceil(rowsHeld / pageSize));
     return {
       ...shared,
       sliceLocally: true,
-      page: internalPage,
+      // Clamped: rows filtered away under a later page would otherwise leave
+      // an empty page with no pager to step back from it.
+      page: Math.min(internalPage, totalPages),
       pageSize,
       total: rowsHeld,
-      totalPages: Math.max(1, Math.ceil(rowsHeld / pageSize)),
+      totalPages,
     };
   }
 
