@@ -1414,8 +1414,8 @@ function CheckboxTree({
 import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
 import { jsx as jsx16 } from "react/jsx-runtime";
 var sizes2 = {
-  sm: { root: "h-7 p-0.5", item: "h-6 px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs" },
-  md: { root: "h-9 p-0.5", item: "h-8 px-3 text-xs max-md:h-10" }
+  sm: { root: "h-7 p-0.5 max-md:h-auto", item: "h-6 px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs" },
+  md: { root: "h-9 p-0.5 max-md:h-auto", item: "h-8 px-3 text-xs max-md:h-10" }
 };
 function SegmentedControl({
   options,
@@ -4391,13 +4391,16 @@ function normalizePagination(pagination, rowsHeld, internalPage) {
   };
   if (pagination.mode === "client") {
     const pageSize = pagination.pageSize ?? 10;
+    const totalPages = Math.max(1, Math.ceil(rowsHeld / pageSize));
     return {
       ...shared,
       sliceLocally: true,
-      page: internalPage,
+      // Clamped: rows filtered away under a later page would otherwise leave
+      // an empty page with no pager to step back from it.
+      page: Math.min(internalPage, totalPages),
       pageSize,
       total: rowsHeld,
-      totalPages: Math.max(1, Math.ceil(rowsHeld / pageSize))
+      totalPages
     };
   }
   if (pagination.mode === "page") {
@@ -5277,6 +5280,7 @@ function TableToolbarActions({ children }) {
 }
 
 // src/data-card-list.tsx
+import { useState as useState11 } from "react";
 import { ChevronLeft as ChevronLeft4, ChevronRight as ChevronRight7 } from "lucide-react";
 import { jsx as jsx56, jsxs as jsxs35 } from "react/jsx-runtime";
 function DefaultCardSkeleton() {
@@ -5305,13 +5309,15 @@ function DataCardList({
   bordered = true,
   className
 }) {
-  const pager = normalizePagination(pagination, rows.length, 1);
+  const [internalPage, setInternalPage] = useState11(1);
+  const pager = normalizePagination(pagination, rows.length, internalPage);
   const page = pager.sliceLocally ? rows.slice((pager.page - 1) * pager.pageSize, pager.page * pager.pageSize) : rows;
   const isCursor = pager.totalPages === void 0;
   const hasPrev = isCursor ? !!pager.hasPrev : pager.page > 1;
   const hasNext = isCursor ? !!pager.hasNext : pager.page < (pager.totalPages ?? 1);
-  const goPrev = () => isCursor ? pager.onPrev?.() : pagination.mode === "page" && pagination.onPageChange(pager.page - 1);
-  const goNext = () => isCursor ? pager.onNext?.() : pagination.mode === "page" && pagination.onPageChange(pager.page + 1);
+  const goTo = (p) => pagination.mode === "page" ? pagination.onPageChange(p) : setInternalPage(p);
+  const goPrev = () => isCursor ? pager.onPrev?.() : goTo(pager.page - 1);
+  const goNext = () => isCursor ? pager.onNext?.() : goTo(pager.page + 1);
   const showPager = !errorState && pager.showFooter && !isLoading && page.length > 0 && (hasPrev || hasNext);
   return /* @__PURE__ */ jsxs35(
     "div",
@@ -5362,7 +5368,7 @@ function DataCardList({
 }
 
 // src/copyable-cell.tsx
-import { useEffect as useEffect5, useRef as useRef6, useState as useState11 } from "react";
+import { useEffect as useEffect5, useRef as useRef6, useState as useState12 } from "react";
 import { Check as Check9, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { jsx as jsx57, jsxs as jsxs36 } from "react/jsx-runtime";
@@ -5380,7 +5386,7 @@ function CopyableCell({
   valueClassName,
   className
 }) {
-  const [copied, setCopied] = useState11(false);
+  const [copied, setCopied] = useState12(false);
   const timer = useRef6(null);
   useEffect5(
     () => () => {
@@ -5517,7 +5523,7 @@ function CopyableCell({
 }
 
 // src/copy-button.tsx
-import { forwardRef as forwardRef42, useEffect as useEffect6, useRef as useRef7, useState as useState12 } from "react";
+import { forwardRef as forwardRef42, useEffect as useEffect6, useRef as useRef7, useState as useState13 } from "react";
 import { Check as Check10, Copy as Copy2 } from "lucide-react";
 import { toast as toast2 } from "sonner";
 import { jsx as jsx58 } from "react/jsx-runtime";
@@ -5540,7 +5546,7 @@ var CopyButton = forwardRef42(
     type = "button",
     ...props
   }, ref) => {
-    const [copied, setCopied] = useState12(false);
+    const [copied, setCopied] = useState13(false);
     const timer = useRef7(null);
     useEffect6(
       () => () => {
@@ -5588,7 +5594,7 @@ var CopyButton = forwardRef42(
 CopyButton.displayName = "CopyButton";
 
 // src/rotating-search-input.tsx
-import { useEffect as useEffect7, useMemo as useMemo7, useRef as useRef8, useState as useState13 } from "react";
+import { useEffect as useEffect7, useMemo as useMemo7, useRef as useRef8, useState as useState14 } from "react";
 import { Search as Search4 } from "lucide-react";
 import { jsx as jsx59, jsxs as jsxs37 } from "react/jsx-runtime";
 var WORD_HEIGHT = 20;
@@ -5603,9 +5609,9 @@ function RotatingSearchInput({
   className,
   ariaLabel = "Search"
 }) {
-  const [internalValue, setInternalValue] = useState13(value ?? "");
-  const [index, setIndex] = useState13(0);
-  const [withTransition, setWithTransition] = useState13(true);
+  const [internalValue, setInternalValue] = useState14(value ?? "");
+  const [index, setIndex] = useState14(0);
+  const [withTransition, setWithTransition] = useState14(true);
   const latestOnSearch = useRef8(onSearch);
   useEffect7(() => {
     latestOnSearch.current = onSearch;
@@ -5703,7 +5709,7 @@ function RotatingSearchInput({
 }
 
 // src/column-manager.tsx
-import { useCallback as useCallback3, useEffect as useEffect8, useMemo as useMemo8, useState as useState14 } from "react";
+import { useCallback as useCallback3, useEffect as useEffect8, useMemo as useMemo8, useState as useState15 } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -5934,7 +5940,7 @@ function ColumnManager({
 }
 function useColumnPreferences(defaultOrder, { storageKey } = {}) {
   const defaultKey = defaultOrder.join("|");
-  const [prefs, setPrefs] = useState14({ order: defaultOrder, hidden: [] });
+  const [prefs, setPrefs] = useState15({ order: defaultOrder, hidden: [] });
   useEffect8(() => {
     if (!storageKey || typeof window === "undefined") return;
     try {
@@ -6041,7 +6047,7 @@ function PageHeader({ title, titleAriaLabel, subtitle, actions, className }) {
 }
 
 // src/code.tsx
-import { forwardRef as forwardRef43, useState as useState15, useCallback as useCallback4 } from "react";
+import { forwardRef as forwardRef43, useState as useState16, useCallback as useCallback4 } from "react";
 import { Check as Check11, Copy as Copy3 } from "lucide-react";
 import { jsx as jsx62, jsxs as jsxs40 } from "react/jsx-runtime";
 var Code = forwardRef43(
@@ -6071,7 +6077,7 @@ var CodeBlock = forwardRef43(
     className,
     ...props
   }, ref) => {
-    const [copied, setCopied] = useState15(false);
+    const [copied, setCopied] = useState16(false);
     const handleCopy = useCallback4(async () => {
       try {
         await navigator.clipboard.writeText(code);
@@ -6563,7 +6569,7 @@ function CalendarDayButton({
 }
 
 // src/date-picker.tsx
-import { useState as useState16, useRef as useRef10, useEffect as useEffect10, useMemo as useMemo9, useCallback as useCallback5 } from "react";
+import { useState as useState17, useRef as useRef10, useEffect as useEffect10, useMemo as useMemo9, useCallback as useCallback5 } from "react";
 import { createPortal } from "react-dom";
 import { RemoveScroll as RemoveScroll2 } from "react-remove-scroll";
 import { ChevronLeft as ChevronLeft6, ChevronRight as ChevronRight9, ChevronDown as ChevronDown9, CalendarDays } from "lucide-react";
@@ -6722,13 +6728,13 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
   const withTime = showTime !== false && showTime !== void 0;
   const use12Hours = timeOptions.use12Hours ?? true;
   const showSecond = timeOptions.showSecond ?? false;
-  const [open, setOpen] = useState16(false);
-  const [panelPos, setPanelPos] = useState16({ top: 0, left: 0 });
-  const [viewYear, setViewYear] = useState16(parsed?.y ?? today.getFullYear());
-  const [viewMonth, setViewMonth] = useState16(parsed?.m ?? today.getMonth());
-  const [yearMenu, setYearMenu] = useState16(false);
-  const [monthMenu, setMonthMenu] = useState16(false);
-  const [mounted, setMounted] = useState16(false);
+  const [open, setOpen] = useState17(false);
+  const [panelPos, setPanelPos] = useState17({ top: 0, left: 0 });
+  const [viewYear, setViewYear] = useState17(parsed?.y ?? today.getFullYear());
+  const [viewMonth, setViewMonth] = useState17(parsed?.m ?? today.getMonth());
+  const [yearMenu, setYearMenu] = useState17(false);
+  const [monthMenu, setMonthMenu] = useState17(false);
+  const [mounted, setMounted] = useState17(false);
   const triggerRef = useRef10(null);
   const panelRef = useRef10(null);
   useEffect10(() => {
@@ -7769,12 +7775,12 @@ function AttentionListTemplate({ title, items, className }) {
 // src/sonner.tsx
 import { useTheme } from "next-themes";
 import { Toaster as Sonner } from "sonner";
-import { useEffect as useEffect11, useState as useState17 } from "react";
+import { useEffect as useEffect11, useState as useState18 } from "react";
 import { toast as toast3 } from "sonner";
 import { jsx as jsx70 } from "react/jsx-runtime";
 function Toaster({ theme, ...props }) {
   const { resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState17(false);
+  const [mounted, setMounted] = useState18(false);
   useEffect11(() => setMounted(true), []);
   const resolved = theme ?? (mounted && resolvedTheme === "dark" ? "dark" : "light");
   return /* @__PURE__ */ jsx70(
@@ -9293,7 +9299,7 @@ import {
   useId as useId4,
   useMemo as useMemo12,
   useRef as useRef16,
-  useState as useState23
+  useState as useState24
 } from "react";
 import {
   Check as Check14,
@@ -9398,7 +9404,7 @@ function FilterChipGroup({
   children,
   className
 }) {
-  const [openKey, setOpenKey] = useState23(null);
+  const [openKey, setOpenKey] = useState24(null);
   const openKeyRef = useRef16(null);
   const frameRef = useRef16(null);
   const handoffFromRef = useRef16(null);
@@ -9448,7 +9454,7 @@ function FilterChipGroup({
 }
 function useFilterChipState(key, controlled) {
   const group = useContext4(FilterChipGroupContext);
-  const [localOpen, setLocalOpen] = useState23(false);
+  const [localOpen, setLocalOpen] = useState24(false);
   const isControlled = controlled?.open !== void 0;
   const onOpenChange = useCallback11(
     (next) => {
@@ -9640,9 +9646,9 @@ function SelectFilterChip({
 }) {
   const key = chipKey ?? label;
   const chip = useFilterChipState(key, { open, onOpenChange });
-  const [draft, setDraft] = useState23(selected);
-  const [draftInvert, setDraftInvert] = useState23(invert);
-  const [query, setQuery] = useState23("");
+  const [draft, setDraft] = useState24(selected);
+  const [draftInvert, setDraftInvert] = useState24(invert);
+  const [query, setQuery] = useState24("");
   const supportsInvert = !!onInvertChange;
   const isActive = selected.length > 0;
   const visible = useMemo12(() => {
@@ -9934,25 +9940,25 @@ function DateRangeFilterChip({
   onOpenChange
 }) {
   const chip = useFilterChipState(chipKey, { open, onOpenChange });
-  const [draft, setDraft] = useState23(value);
-  const [relativeDraft, setRelativeDraft] = useState23(
+  const [draft, setDraft] = useState24(value);
+  const [relativeDraft, setRelativeDraft] = useState24(
     relativeValue ?? EMPTY_RELATIVE_RANGE
   );
-  const [activeEnd, setActiveEnd] = useState23("from");
-  const [nextPick, setNextPick] = useState23("from");
+  const [activeEnd, setActiveEnd] = useState24("from");
+  const [nextPick, setNextPick] = useState24("from");
   const focusEnd = (end) => {
     setActiveEnd(end);
     setNextPick(end);
   };
   const supportsRelative = !!onRelativeChange;
-  const [mode, setMode] = useState23(
+  const [mode, setMode] = useState24(
     hasRelativeRange(relativeValue) ? "relative" : "absolute"
   );
   const relativeLabel = hasRelativeRange(relativeValue) ? relativeRangeLabel(relativeValue) : "";
   const isActive = !!(value.from && value.to) || !!relativeLabel;
   const isPartial = !!draft.from !== !!draft.to;
   const isComplete = !!draft.from && !!draft.to;
-  const [month, setMonth] = useState23(void 0);
+  const [month, setMonth] = useState24(void 0);
   const minDate = min ? fromRangeKey(min) : void 0;
   const maxDate = max ? fromRangeKey(max) : void 0;
   const outside = (d) => !!d && (!!min && d < min || !!max && d > max);
@@ -10191,9 +10197,9 @@ function MonthRangeFilterChip({
   const chip = useFilterChipState(chipKey ?? label);
   const minYear = yearOf(bounds.start);
   const maxYear = yearOf(bounds.end);
-  const [draft, setDraft] = useState23(value);
-  const [awaitingEnd, setAwaitingEnd] = useState23(false);
-  const [year, setYear] = useState23(() => yearOf(value.end) || maxYear);
+  const [draft, setDraft] = useState24(value);
+  const [awaitingEnd, setAwaitingEnd] = useState24(false);
+  const [year, setYear] = useState24(() => yearOf(value.end) || maxYear);
   const isDefault = value.start === defaultRange.start && value.end === defaultRange.end;
   const pick = (month) => {
     if (!awaitingEnd) {
@@ -10358,7 +10364,7 @@ function TextFilterChip({
 }) {
   const key = chipKey ?? label;
   const chip = useFilterChipState(key, { open, onOpenChange });
-  const [draft, setDraft] = useState23(value);
+  const [draft, setDraft] = useState24(value);
   const isActive = !!value.trim();
   const apply = () => {
     onChange(draft.trim());
@@ -10427,7 +10433,7 @@ function NumberRangeFilterChip({
   onOpenChange
 }) {
   const chip = useFilterChipState(chipKey, { open, onOpenChange });
-  const [draft, setDraft] = useState23(value);
+  const [draft, setDraft] = useState24(value);
   const isActive = !!(value.min || value.max);
   const inverted = !!draft.min && !!draft.max && Number(draft.min) > Number(draft.max);
   return /* @__PURE__ */ jsxs52(
@@ -10500,8 +10506,8 @@ function AddFilterMenu({
     open: controlledOpen,
     onOpenChange: controlledOnOpenChange
   });
-  const [query, setQuery] = useState23("");
-  const [storedCursor, setCursor] = useState23(0);
+  const [query, setQuery] = useState24("");
+  const [storedCursor, setCursor] = useState24(0);
   const listRef = useRef16(null);
   const listId = useId4();
   const q = query.trim().toLowerCase();
@@ -10713,7 +10719,12 @@ function FilterToolbar({
         search ? /* @__PURE__ */ jsx81("div", { className: "contents max-sm:block max-sm:w-full max-sm:[&>*]:w-full", children: search }) : null,
         chips ? /* @__PURE__ */ jsx81(FilterChipGroup, { className: "contents", children: chips }) : null
       ] }),
-      actions ? /* @__PURE__ */ jsx81("div", { className: "flex min-h-8 shrink-0 flex-wrap items-center gap-2", children: actions }) : null
+      actions ? (
+        // Below sm the actions take their own full-width line, so they wrap
+        // inside it; shrink-0 alone kept the line as wide as all its buttons,
+        // and three wide ones ran off a phone.
+        /* @__PURE__ */ jsx81("div", { className: "flex min-h-8 shrink-0 flex-wrap items-center gap-2 max-sm:basis-full", children: actions })
+      ) : null
     ] })
   );
 }
@@ -10739,7 +10750,7 @@ function ToolbarButton({
 }
 
 // src/calendar-date-chip.tsx
-import { useState as useState24 } from "react";
+import { useState as useState25 } from "react";
 import { jsx as jsx82, jsxs as jsxs53 } from "react/jsx-runtime";
 var PICK_MODES = [
   { value: "single", label: "Single date" },
@@ -10778,10 +10789,10 @@ function CalendarDateFilterChip({
     ...maxDate ? [{ after: maxDate }] : []
   ];
   const chip = useFilterChipState(key, { open, onOpenChange });
-  const [mode, setMode] = useState24("single");
-  const [singleDate, setSingleDate] = useState24(void 0);
-  const [range, setRange] = useState24(void 0);
-  const [presetDraft, setPresetDraft] = useState24("");
+  const [mode, setMode] = useState25("single");
+  const [singleDate, setSingleDate] = useState25(void 0);
+  const [range, setRange] = useState25(void 0);
+  const [presetDraft, setPresetDraft] = useState25("");
   const activePreset = presets?.find((p) => p.value === value?.preset);
   const isActive = !!value?.from;
   const chipLabel = !isActive ? label : formatLabel ? formatLabel(value) : activePreset ? `${label}: ${activePreset.label}` : value.to && value.to !== value.from ? `${label}: ${formatDateOnly(fromKey(value.from))} \u2013 ${formatDateOnly(fromKey(value.to))}` : `${label}: ${formatDateOnly(fromKey(value.from))}`;

@@ -2933,7 +2933,8 @@ declare function AddFilterMenu({ chipKey, filters, visibleKeys, onAddFilter, onR
  * Below sm the actions move to their own line under the filters. Kept beside
  * them on a phone, the actions (often Refresh, Columns and Report, about
  * 280px) left the filters about 70px: the search shrank to a stub and every
- * chip wrapped onto its own line. There the search also spans the full width.
+ * chip wrapped onto its own line. There the search also spans the full width,
+ * and the actions line does too, so its buttons wrap inside it.
  */
 declare function FilterToolbar({ search, chips, actions, className, }: {
     search?: ReactNode;

@@ -1719,8 +1719,8 @@ function CheckboxTree({
 var RadioGroupPrimitive = __toESM(require("@radix-ui/react-radio-group"), 1);
 var import_jsx_runtime16 = require("react/jsx-runtime");
 var sizes2 = {
-  sm: { root: "h-7 p-0.5", item: "h-6 px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs" },
-  md: { root: "h-9 p-0.5", item: "h-8 px-3 text-xs max-md:h-10" }
+  sm: { root: "h-7 p-0.5 max-md:h-auto", item: "h-6 px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs" },
+  md: { root: "h-9 p-0.5 max-md:h-auto", item: "h-8 px-3 text-xs max-md:h-10" }
 };
 function SegmentedControl({
   options,
@@ -4689,13 +4689,16 @@ function normalizePagination(pagination, rowsHeld, internalPage) {
   };
   if (pagination.mode === "client") {
     const pageSize = pagination.pageSize ?? 10;
+    const totalPages = Math.max(1, Math.ceil(rowsHeld / pageSize));
     return {
       ...shared,
       sliceLocally: true,
-      page: internalPage,
+      // Clamped: rows filtered away under a later page would otherwise leave
+      // an empty page with no pager to step back from it.
+      page: Math.min(internalPage, totalPages),
       pageSize,
       total: rowsHeld,
-      totalPages: Math.max(1, Math.ceil(rowsHeld / pageSize))
+      totalPages
     };
   }
   if (pagination.mode === "page") {
@@ -5575,6 +5578,7 @@ function TableToolbarActions({ children }) {
 }
 
 // src/data-card-list.tsx
+var import_react11 = require("react");
 var import_lucide_react28 = require("lucide-react");
 var import_jsx_runtime56 = require("react/jsx-runtime");
 function DefaultCardSkeleton() {
@@ -5603,13 +5607,15 @@ function DataCardList({
   bordered = true,
   className
 }) {
-  const pager = normalizePagination(pagination, rows.length, 1);
+  const [internalPage, setInternalPage] = (0, import_react11.useState)(1);
+  const pager = normalizePagination(pagination, rows.length, internalPage);
   const page = pager.sliceLocally ? rows.slice((pager.page - 1) * pager.pageSize, pager.page * pager.pageSize) : rows;
   const isCursor = pager.totalPages === void 0;
   const hasPrev = isCursor ? !!pager.hasPrev : pager.page > 1;
   const hasNext = isCursor ? !!pager.hasNext : pager.page < (pager.totalPages ?? 1);
-  const goPrev = () => isCursor ? pager.onPrev?.() : pagination.mode === "page" && pagination.onPageChange(pager.page - 1);
-  const goNext = () => isCursor ? pager.onNext?.() : pagination.mode === "page" && pagination.onPageChange(pager.page + 1);
+  const goTo = (p) => pagination.mode === "page" ? pagination.onPageChange(p) : setInternalPage(p);
+  const goPrev = () => isCursor ? pager.onPrev?.() : goTo(pager.page - 1);
+  const goNext = () => isCursor ? pager.onNext?.() : goTo(pager.page + 1);
   const showPager = !errorState && pager.showFooter && !isLoading && page.length > 0 && (hasPrev || hasNext);
   return /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)(
     "div",
@@ -5660,7 +5666,7 @@ function DataCardList({
 }
 
 // src/copyable-cell.tsx
-var import_react11 = require("react");
+var import_react12 = require("react");
 var import_lucide_react29 = require("lucide-react");
 var import_sonner = require("sonner");
 var import_jsx_runtime57 = require("react/jsx-runtime");
@@ -5678,9 +5684,9 @@ function CopyableCell({
   valueClassName,
   className
 }) {
-  const [copied, setCopied] = (0, import_react11.useState)(false);
-  const timer = (0, import_react11.useRef)(null);
-  (0, import_react11.useEffect)(
+  const [copied, setCopied] = (0, import_react12.useState)(false);
+  const timer = (0, import_react12.useRef)(null);
+  (0, import_react12.useEffect)(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
     },
@@ -5815,12 +5821,12 @@ function CopyableCell({
 }
 
 // src/copy-button.tsx
-var import_react12 = require("react");
+var import_react13 = require("react");
 var import_lucide_react30 = require("lucide-react");
 var import_sonner2 = require("sonner");
 var import_jsx_runtime58 = require("react/jsx-runtime");
 var COPY_BUTTON_COPIED_CLASSES = "text-emerald-600 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400";
-var CopyButton = (0, import_react12.forwardRef)(
+var CopyButton = (0, import_react13.forwardRef)(
   ({
     value,
     children,
@@ -5838,9 +5844,9 @@ var CopyButton = (0, import_react12.forwardRef)(
     type = "button",
     ...props
   }, ref) => {
-    const [copied, setCopied] = (0, import_react12.useState)(false);
-    const timer = (0, import_react12.useRef)(null);
-    (0, import_react12.useEffect)(
+    const [copied, setCopied] = (0, import_react13.useState)(false);
+    const timer = (0, import_react13.useRef)(null);
+    (0, import_react13.useEffect)(
       () => () => {
         if (timer.current) clearTimeout(timer.current);
       },
@@ -5886,7 +5892,7 @@ var CopyButton = (0, import_react12.forwardRef)(
 CopyButton.displayName = "CopyButton";
 
 // src/rotating-search-input.tsx
-var import_react13 = require("react");
+var import_react14 = require("react");
 var import_lucide_react31 = require("lucide-react");
 var import_jsx_runtime59 = require("react/jsx-runtime");
 var WORD_HEIGHT = 20;
@@ -5901,15 +5907,15 @@ function RotatingSearchInput({
   className,
   ariaLabel = "Search"
 }) {
-  const [internalValue, setInternalValue] = (0, import_react13.useState)(value ?? "");
-  const [index, setIndex] = (0, import_react13.useState)(0);
-  const [withTransition, setWithTransition] = (0, import_react13.useState)(true);
-  const latestOnSearch = (0, import_react13.useRef)(onSearch);
-  (0, import_react13.useEffect)(() => {
+  const [internalValue, setInternalValue] = (0, import_react14.useState)(value ?? "");
+  const [index, setIndex] = (0, import_react14.useState)(0);
+  const [withTransition, setWithTransition] = (0, import_react14.useState)(true);
+  const latestOnSearch = (0, import_react14.useRef)(onSearch);
+  (0, import_react14.useEffect)(() => {
     latestOnSearch.current = onSearch;
   }, [onSearch]);
-  const debouncedRef = (0, import_react13.useRef)(null);
-  (0, import_react13.useEffect)(() => {
+  const debouncedRef = (0, import_react14.useRef)(null);
+  (0, import_react14.useEffect)(() => {
     let timeout = null;
     const debounced = (val) => {
       if (timeout) clearTimeout(timeout);
@@ -5921,25 +5927,25 @@ function RotatingSearchInput({
     debouncedRef.current = debounced;
     return () => debounced.cancel();
   }, [debounceDelay]);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react14.useEffect)(() => {
     if (value === void 0) return;
     const timer = setTimeout(() => setInternalValue(value), 0);
     return () => clearTimeout(timer);
   }, [value]);
-  const extendedWords = (0, import_react13.useMemo)(
+  const extendedWords = (0, import_react14.useMemo)(
     () => words.length === 0 ? [] : [...words, words[0]],
     [words]
   );
   const rotates = words.length > 1;
-  (0, import_react13.useEffect)(() => {
+  (0, import_react14.useEffect)(() => {
     const timer = setTimeout(() => {
       setWithTransition(false);
       setIndex(0);
     }, 0);
     return () => clearTimeout(timer);
   }, [words.length]);
-  const justSnapped = (0, import_react13.useRef)(false);
-  (0, import_react13.useEffect)(() => {
+  const justSnapped = (0, import_react14.useRef)(false);
+  (0, import_react14.useEffect)(() => {
     if (!rotates) return;
     if (index >= words.length) {
       const timer2 = setTimeout(() => {
@@ -6001,7 +6007,7 @@ function RotatingSearchInput({
 }
 
 // src/column-manager.tsx
-var import_react14 = require("react");
+var import_react15 = require("react");
 var import_core = require("@dnd-kit/core");
 var import_sortable = require("@dnd-kit/sortable");
 var import_utilities = require("@dnd-kit/utilities");
@@ -6118,10 +6124,10 @@ function ColumnManager({
   align = "end"
 }) {
   const canToggleVisibility = !!hiddenKeys && !!onHiddenKeysChange;
-  const hidden = (0, import_react14.useMemo)(() => hiddenKeys ?? [], [hiddenKeys]);
+  const hidden = (0, import_react15.useMemo)(() => hiddenKeys ?? [], [hiddenKeys]);
   const immovable = pinnedKeys;
-  const byKey = (0, import_react14.useMemo)(() => new Map(columns.map((c) => [c.key, c])), [columns]);
-  const ordered = (0, import_react14.useMemo)(
+  const byKey = (0, import_react15.useMemo)(() => new Map(columns.map((c) => [c.key, c])), [columns]);
+  const ordered = (0, import_react15.useMemo)(
     () => order.map((k) => byKey.get(k)).filter((c) => !!c),
     [order, byKey]
   );
@@ -6136,7 +6142,7 @@ function ColumnManager({
     (0, import_core.useSensor)(import_core.PointerSensor, { activationConstraint: { distance: 4 } }),
     (0, import_core.useSensor)(import_core.KeyboardSensor, { coordinateGetter: import_sortable.sortableKeyboardCoordinates })
   );
-  const movableKeys = (0, import_react14.useMemo)(
+  const movableKeys = (0, import_react15.useMemo)(
     () => order.filter((k) => !immovable.includes(k)),
     [order, immovable]
   );
@@ -6219,8 +6225,8 @@ function ColumnManager({
 }
 function useColumnPreferences(defaultOrder, { storageKey } = {}) {
   const defaultKey = defaultOrder.join("|");
-  const [prefs, setPrefs] = (0, import_react14.useState)({ order: defaultOrder, hidden: [] });
-  (0, import_react14.useEffect)(() => {
+  const [prefs, setPrefs] = (0, import_react15.useState)({ order: defaultOrder, hidden: [] });
+  (0, import_react15.useEffect)(() => {
     if (!storageKey || typeof window === "undefined") return;
     try {
       const raw = window.localStorage.getItem(storageKey);
@@ -6241,7 +6247,7 @@ function useColumnPreferences(defaultOrder, { storageKey } = {}) {
     } catch {
     }
   }, [storageKey, defaultKey]);
-  const persist = (0, import_react14.useCallback)(
+  const persist = (0, import_react15.useCallback)(
     (next) => {
       setPrefs(next);
       if (!storageKey || typeof window === "undefined") return;
@@ -6252,15 +6258,15 @@ function useColumnPreferences(defaultOrder, { storageKey } = {}) {
     },
     [storageKey]
   );
-  const setOrder = (0, import_react14.useCallback)(
+  const setOrder = (0, import_react15.useCallback)(
     (order) => persist({ order, hidden: prefs.hidden }),
     [persist, prefs.hidden]
   );
-  const setHidden = (0, import_react14.useCallback)(
+  const setHidden = (0, import_react15.useCallback)(
     (hidden) => persist({ order: prefs.order, hidden }),
     [persist, prefs.order]
   );
-  const reset = (0, import_react14.useCallback)(() => {
+  const reset = (0, import_react15.useCallback)(() => {
     setPrefs({ order: defaultOrder, hidden: [] });
     if (!storageKey || typeof window === "undefined") return;
     try {
@@ -6326,10 +6332,10 @@ function PageHeader({ title, titleAriaLabel, subtitle, actions, className }) {
 }
 
 // src/code.tsx
-var import_react15 = require("react");
+var import_react16 = require("react");
 var import_lucide_react33 = require("lucide-react");
 var import_jsx_runtime62 = require("react/jsx-runtime");
-var Code = (0, import_react15.forwardRef)(
+var Code = (0, import_react16.forwardRef)(
   ({ className, children, ...props }, ref) => {
     return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
       "code",
@@ -6346,7 +6352,7 @@ var Code = (0, import_react15.forwardRef)(
   }
 );
 Code.displayName = "Code";
-var CodeBlock = (0, import_react15.forwardRef)(
+var CodeBlock = (0, import_react16.forwardRef)(
   ({
     code,
     filename,
@@ -6356,8 +6362,8 @@ var CodeBlock = (0, import_react15.forwardRef)(
     className,
     ...props
   }, ref) => {
-    const [copied, setCopied] = (0, import_react15.useState)(false);
-    const handleCopy = (0, import_react15.useCallback)(async () => {
+    const [copied, setCopied] = (0, import_react16.useState)(false);
+    const handleCopy = (0, import_react16.useCallback)(async () => {
       try {
         await navigator.clipboard.writeText(code);
         setCopied(true);
@@ -6845,7 +6851,7 @@ function CalendarDayButton({
 }
 
 // src/date-picker.tsx
-var import_react16 = require("react");
+var import_react17 = require("react");
 var import_react_dom = require("react-dom");
 var import_react_remove_scroll2 = require("react-remove-scroll");
 var import_lucide_react36 = require("lucide-react");
@@ -6931,10 +6937,10 @@ function TimeColumn({
   height = TIME_COL_H,
   tone = "solid"
 }) {
-  const ref = (0, import_react16.useRef)(null);
+  const ref = (0, import_react17.useRef)(null);
   const index = items.indexOf(selected);
-  const scrolledRef = (0, import_react16.useRef)(false);
-  (0, import_react16.useEffect)(() => {
+  const scrolledRef = (0, import_react17.useRef)(false);
+  (0, import_react17.useEffect)(() => {
     const el = ref.current;
     if (!el || index < 0) return;
     el.scrollTo({
@@ -6997,26 +7003,26 @@ function TimeColumn({
 function DatePicker({ value, onChange, placeholder = "Select date", className, min, max, label, showTime = false, showNow = true }) {
   const today = /* @__PURE__ */ new Date();
   const parsed = parseValue(value);
-  const timeOptions = (0, import_react16.useMemo)(
+  const timeOptions = (0, import_react17.useMemo)(
     () => typeof showTime === "object" ? showTime : {},
     [showTime]
   );
   const withTime = showTime !== false && showTime !== void 0;
   const use12Hours = timeOptions.use12Hours ?? true;
   const showSecond = timeOptions.showSecond ?? false;
-  const [open, setOpen] = (0, import_react16.useState)(false);
-  const [panelPos, setPanelPos] = (0, import_react16.useState)({ top: 0, left: 0 });
-  const [viewYear, setViewYear] = (0, import_react16.useState)(parsed?.y ?? today.getFullYear());
-  const [viewMonth, setViewMonth] = (0, import_react16.useState)(parsed?.m ?? today.getMonth());
-  const [yearMenu, setYearMenu] = (0, import_react16.useState)(false);
-  const [monthMenu, setMonthMenu] = (0, import_react16.useState)(false);
-  const [mounted, setMounted] = (0, import_react16.useState)(false);
-  const triggerRef = (0, import_react16.useRef)(null);
-  const panelRef = (0, import_react16.useRef)(null);
-  (0, import_react16.useEffect)(() => {
+  const [open, setOpen] = (0, import_react17.useState)(false);
+  const [panelPos, setPanelPos] = (0, import_react17.useState)({ top: 0, left: 0 });
+  const [viewYear, setViewYear] = (0, import_react17.useState)(parsed?.y ?? today.getFullYear());
+  const [viewMonth, setViewMonth] = (0, import_react17.useState)(parsed?.m ?? today.getMonth());
+  const [yearMenu, setYearMenu] = (0, import_react17.useState)(false);
+  const [monthMenu, setMonthMenu] = (0, import_react17.useState)(false);
+  const [mounted, setMounted] = (0, import_react17.useState)(false);
+  const triggerRef = (0, import_react17.useRef)(null);
+  const panelRef = (0, import_react17.useRef)(null);
+  (0, import_react17.useEffect)(() => {
     setMounted(true);
   }, []);
-  (0, import_react16.useEffect)(() => {
+  (0, import_react17.useEffect)(() => {
     if (parsed) {
       setViewYear(parsed.y);
       setViewMonth(parsed.m);
@@ -7049,7 +7055,7 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
     setYearMenu(false);
     setMonthMenu(false);
   }
-  (0, import_react16.useEffect)(() => {
+  (0, import_react17.useEffect)(() => {
     if (!open) return;
     function handler(e) {
       const inTrigger = triggerRef.current?.contains(e.target);
@@ -7106,7 +7112,7 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
     mm: fallback.mm,
     ss: fallback.ss
   };
-  const emit = (0, import_react16.useCallback)(
+  const emit = (0, import_react17.useCallback)(
     (next) => onChange(formatValue(next, withTime, showSecond)),
     [onChange, withTime, showSecond]
   );
@@ -8034,13 +8040,13 @@ function AttentionListTemplate({ title, items, className }) {
 // src/sonner.tsx
 var import_next_themes = require("next-themes");
 var import_sonner3 = require("sonner");
-var import_react17 = require("react");
+var import_react18 = require("react");
 var import_sonner4 = require("sonner");
 var import_jsx_runtime70 = require("react/jsx-runtime");
 function Toaster({ theme, ...props }) {
   const { resolvedTheme } = (0, import_next_themes.useTheme)();
-  const [mounted, setMounted] = (0, import_react17.useState)(false);
-  (0, import_react17.useEffect)(() => setMounted(true), []);
+  const [mounted, setMounted] = (0, import_react18.useState)(false);
+  (0, import_react18.useEffect)(() => setMounted(true), []);
   const resolved = theme ?? (mounted && resolvedTheme === "dark" ? "dark" : "light");
   return /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
     import_sonner3.Toaster,
@@ -8882,7 +8888,7 @@ CountrySelect.displayName = "CountrySelect";
 
 // src/icon-button.tsx
 var import_lucide_react42 = require("lucide-react");
-var import_react18 = require("react");
+var import_react19 = require("react");
 var import_jsx_runtime76 = require("react/jsx-runtime");
 var variantClasses4 = {
   primary: `bg-primary text-primary-foreground border border-primary ${elevation.control} hover:bg-[var(--primary-hover)]`,
@@ -8911,7 +8917,7 @@ var roundedClasses = {
   lg: "rounded-xl",
   full: "rounded-full"
 };
-var IconButton = (0, import_react18.forwardRef)(
+var IconButton = (0, import_react19.forwardRef)(
   ({
     variant = "primary",
     size = "md",
@@ -9549,7 +9555,7 @@ var VisuallyHidden = React54.forwardRef(
 VisuallyHidden.displayName = "VisuallyHidden";
 
 // src/filter-chips.tsx
-var import_react19 = require("react");
+var import_react20 = require("react");
 var import_lucide_react44 = require("lucide-react");
 
 // src/format-datetime.ts
@@ -9640,20 +9646,20 @@ function formatMonthLabel(monthKey2) {
 var import_jsx_runtime81 = require("react/jsx-runtime");
 var POPOVER_FIT = "flex max-h-[var(--radix-popover-content-available-height)] flex-col overflow-hidden";
 var FILTER_SCROLL_AREA = "min-h-0 flex-1 overflow-y-auto";
-var FilterChipGroupContext = (0, import_react19.createContext)(null);
+var FilterChipGroupContext = (0, import_react20.createContext)(null);
 function FilterChipGroup({
   children,
   className
 }) {
-  const [openKey, setOpenKey] = (0, import_react19.useState)(null);
-  const openKeyRef = (0, import_react19.useRef)(null);
-  const frameRef = (0, import_react19.useRef)(null);
-  const handoffFromRef = (0, import_react19.useRef)(null);
-  const apply = (0, import_react19.useCallback)((next) => {
+  const [openKey, setOpenKey] = (0, import_react20.useState)(null);
+  const openKeyRef = (0, import_react20.useRef)(null);
+  const frameRef = (0, import_react20.useRef)(null);
+  const handoffFromRef = (0, import_react20.useRef)(null);
+  const apply = (0, import_react20.useCallback)((next) => {
     openKeyRef.current = next;
     setOpenKey(next);
   }, []);
-  const setOpen = (0, import_react19.useCallback)(
+  const setOpen = (0, import_react20.useCallback)(
     (key, open) => {
       if (frameRef.current !== null) {
         cancelAnimationFrame(frameRef.current);
@@ -9676,28 +9682,28 @@ function FilterChipGroup({
     },
     [apply]
   );
-  (0, import_react19.useEffect)(
+  (0, import_react20.useEffect)(
     () => () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     },
     []
   );
-  const consumeHandoff = (0, import_react19.useCallback)((key) => {
+  const consumeHandoff = (0, import_react20.useCallback)((key) => {
     if (handoffFromRef.current !== key) return false;
     handoffFromRef.current = null;
     return true;
   }, []);
-  const value = (0, import_react19.useMemo)(
+  const value = (0, import_react20.useMemo)(
     () => ({ openKey, setOpen, consumeHandoff }),
     [openKey, setOpen, consumeHandoff]
   );
   return /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(FilterChipGroupContext.Provider, { value, children: /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: cn("flex flex-wrap items-center gap-2", className), children }) });
 }
 function useFilterChipState(key, controlled) {
-  const group = (0, import_react19.useContext)(FilterChipGroupContext);
-  const [localOpen, setLocalOpen] = (0, import_react19.useState)(false);
+  const group = (0, import_react20.useContext)(FilterChipGroupContext);
+  const [localOpen, setLocalOpen] = (0, import_react20.useState)(false);
   const isControlled = controlled?.open !== void 0;
-  const onOpenChange = (0, import_react19.useCallback)(
+  const onOpenChange = (0, import_react20.useCallback)(
     (next) => {
       controlled?.onOpenChange?.(next);
       if (isControlled) return;
@@ -9707,7 +9713,7 @@ function useFilterChipState(key, controlled) {
     [controlled, isControlled, group, key]
   );
   const open = isControlled ? controlled.open : group ? group.openKey === key : localOpen;
-  const onCloseAutoFocus = (0, import_react19.useCallback)(
+  const onCloseAutoFocus = (0, import_react20.useCallback)(
     (event) => {
       if (group?.consumeHandoff(key)) {
         event.preventDefault();
@@ -9752,7 +9758,7 @@ function FilterChipClearButton({
     }
   );
 }
-var FilterChipLabelTrigger = (0, import_react19.forwardRef)(({ label, active, count, className, ...props }, ref) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+var FilterChipLabelTrigger = (0, import_react20.forwardRef)(({ label, active, count, className, ...props }, ref) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
   Button,
   {
     ref,
@@ -9887,12 +9893,12 @@ function SelectFilterChip({
 }) {
   const key = chipKey ?? label;
   const chip = useFilterChipState(key, { open, onOpenChange });
-  const [draft, setDraft] = (0, import_react19.useState)(selected);
-  const [draftInvert, setDraftInvert] = (0, import_react19.useState)(invert);
-  const [query, setQuery] = (0, import_react19.useState)("");
+  const [draft, setDraft] = (0, import_react20.useState)(selected);
+  const [draftInvert, setDraftInvert] = (0, import_react20.useState)(invert);
+  const [query, setQuery] = (0, import_react20.useState)("");
   const supportsInvert = !!onInvertChange;
   const isActive = selected.length > 0;
-  const visible = (0, import_react19.useMemo)(() => {
+  const visible = (0, import_react20.useMemo)(() => {
     const q = query.trim().toLowerCase();
     if (!q) return options;
     return options.filter(
@@ -10181,25 +10187,25 @@ function DateRangeFilterChip({
   onOpenChange
 }) {
   const chip = useFilterChipState(chipKey, { open, onOpenChange });
-  const [draft, setDraft] = (0, import_react19.useState)(value);
-  const [relativeDraft, setRelativeDraft] = (0, import_react19.useState)(
+  const [draft, setDraft] = (0, import_react20.useState)(value);
+  const [relativeDraft, setRelativeDraft] = (0, import_react20.useState)(
     relativeValue ?? EMPTY_RELATIVE_RANGE
   );
-  const [activeEnd, setActiveEnd] = (0, import_react19.useState)("from");
-  const [nextPick, setNextPick] = (0, import_react19.useState)("from");
+  const [activeEnd, setActiveEnd] = (0, import_react20.useState)("from");
+  const [nextPick, setNextPick] = (0, import_react20.useState)("from");
   const focusEnd = (end) => {
     setActiveEnd(end);
     setNextPick(end);
   };
   const supportsRelative = !!onRelativeChange;
-  const [mode, setMode] = (0, import_react19.useState)(
+  const [mode, setMode] = (0, import_react20.useState)(
     hasRelativeRange(relativeValue) ? "relative" : "absolute"
   );
   const relativeLabel = hasRelativeRange(relativeValue) ? relativeRangeLabel(relativeValue) : "";
   const isActive = !!(value.from && value.to) || !!relativeLabel;
   const isPartial = !!draft.from !== !!draft.to;
   const isComplete = !!draft.from && !!draft.to;
-  const [month, setMonth] = (0, import_react19.useState)(void 0);
+  const [month, setMonth] = (0, import_react20.useState)(void 0);
   const minDate = min ? fromRangeKey(min) : void 0;
   const maxDate = max ? fromRangeKey(max) : void 0;
   const outside = (d) => !!d && (!!min && d < min || !!max && d > max);
@@ -10438,9 +10444,9 @@ function MonthRangeFilterChip({
   const chip = useFilterChipState(chipKey ?? label);
   const minYear = yearOf(bounds.start);
   const maxYear = yearOf(bounds.end);
-  const [draft, setDraft] = (0, import_react19.useState)(value);
-  const [awaitingEnd, setAwaitingEnd] = (0, import_react19.useState)(false);
-  const [year, setYear] = (0, import_react19.useState)(() => yearOf(value.end) || maxYear);
+  const [draft, setDraft] = (0, import_react20.useState)(value);
+  const [awaitingEnd, setAwaitingEnd] = (0, import_react20.useState)(false);
+  const [year, setYear] = (0, import_react20.useState)(() => yearOf(value.end) || maxYear);
   const isDefault = value.start === defaultRange.start && value.end === defaultRange.end;
   const pick = (month) => {
     if (!awaitingEnd) {
@@ -10605,7 +10611,7 @@ function TextFilterChip({
 }) {
   const key = chipKey ?? label;
   const chip = useFilterChipState(key, { open, onOpenChange });
-  const [draft, setDraft] = (0, import_react19.useState)(value);
+  const [draft, setDraft] = (0, import_react20.useState)(value);
   const isActive = !!value.trim();
   const apply = () => {
     onChange(draft.trim());
@@ -10674,7 +10680,7 @@ function NumberRangeFilterChip({
   onOpenChange
 }) {
   const chip = useFilterChipState(chipKey, { open, onOpenChange });
-  const [draft, setDraft] = (0, import_react19.useState)(value);
+  const [draft, setDraft] = (0, import_react20.useState)(value);
   const isActive = !!(value.min || value.max);
   const inverted = !!draft.min && !!draft.max && Number(draft.min) > Number(draft.max);
   return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(
@@ -10747,12 +10753,12 @@ function AddFilterMenu({
     open: controlledOpen,
     onOpenChange: controlledOnOpenChange
   });
-  const [query, setQuery] = (0, import_react19.useState)("");
-  const [storedCursor, setCursor] = (0, import_react19.useState)(0);
-  const listRef = (0, import_react19.useRef)(null);
-  const listId = (0, import_react19.useId)();
+  const [query, setQuery] = (0, import_react20.useState)("");
+  const [storedCursor, setCursor] = (0, import_react20.useState)(0);
+  const listRef = (0, import_react20.useRef)(null);
+  const listId = (0, import_react20.useId)();
   const q = query.trim().toLowerCase();
-  const rows = (0, import_react19.useMemo)(() => {
+  const rows = (0, import_react20.useMemo)(() => {
     const out = [];
     if (q) {
       const valueMatches = filters.flatMap(
@@ -10790,12 +10796,12 @@ function AddFilterMenu({
     }
     return out;
   }, [filters, q, onSelectValue, onRemoveFilter]);
-  const selectable = (0, import_react19.useMemo)(
+  const selectable = (0, import_react20.useMemo)(
     () => rows.map((r, i) => r.kind === "heading" ? -1 : i).filter((i) => i >= 0),
     [rows]
   );
   const cursor = selectable.includes(storedCursor) ? storedCursor : selectable[0] ?? -1;
-  (0, import_react19.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     if (cursor < 0) return;
     listRef.current?.querySelector(`[data-row-index="${cursor}"]`)?.scrollIntoView({ block: "nearest" });
   }, [cursor]);
@@ -10960,7 +10966,12 @@ function FilterToolbar({
         search ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "contents max-sm:block max-sm:w-full max-sm:[&>*]:w-full", children: search }) : null,
         chips ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(FilterChipGroup, { className: "contents", children: chips }) : null
       ] }),
-      actions ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "flex min-h-8 shrink-0 flex-wrap items-center gap-2", children: actions }) : null
+      actions ? (
+        // Below sm the actions take their own full-width line, so they wrap
+        // inside it; shrink-0 alone kept the line as wide as all its buttons,
+        // and three wide ones ran off a phone.
+        /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "flex min-h-8 shrink-0 flex-wrap items-center gap-2 max-sm:basis-full", children: actions })
+      ) : null
     ] })
   );
 }
@@ -10986,7 +10997,7 @@ function ToolbarButton({
 }
 
 // src/calendar-date-chip.tsx
-var import_react20 = require("react");
+var import_react21 = require("react");
 var import_jsx_runtime82 = require("react/jsx-runtime");
 var PICK_MODES = [
   { value: "single", label: "Single date" },
@@ -11025,10 +11036,10 @@ function CalendarDateFilterChip({
     ...maxDate ? [{ after: maxDate }] : []
   ];
   const chip = useFilterChipState(key, { open, onOpenChange });
-  const [mode, setMode] = (0, import_react20.useState)("single");
-  const [singleDate, setSingleDate] = (0, import_react20.useState)(void 0);
-  const [range, setRange] = (0, import_react20.useState)(void 0);
-  const [presetDraft, setPresetDraft] = (0, import_react20.useState)("");
+  const [mode, setMode] = (0, import_react21.useState)("single");
+  const [singleDate, setSingleDate] = (0, import_react21.useState)(void 0);
+  const [range, setRange] = (0, import_react21.useState)(void 0);
+  const [presetDraft, setPresetDraft] = (0, import_react21.useState)("");
   const activePreset = presets?.find((p) => p.value === value?.preset);
   const isActive = !!value?.from;
   const chipLabel = !isActive ? label : formatLabel ? formatLabel(value) : activePreset ? `${label}: ${activePreset.label}` : value.to && value.to !== value.from ? `${label}: ${formatDateOnly(fromKey(value.from))} \u2013 ${formatDateOnly(fromKey(value.to))}` : `${label}: ${formatDateOnly(fromKey(value.from))}`;
