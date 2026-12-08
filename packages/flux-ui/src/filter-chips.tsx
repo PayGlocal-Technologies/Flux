@@ -2214,7 +2214,8 @@ export function AddFilterMenu({
  * Below sm the actions move to their own line under the filters. Kept beside
  * them on a phone, the actions (often Refresh, Columns and Report, about
  * 280px) left the filters about 70px: the search shrank to a stub and every
- * chip wrapped onto its own line. There the search also spans the full width.
+ * chip wrapped onto its own line. There the search also spans the full width,
+ * and the actions line does too, so its buttons wrap inside it.
  */
 export function FilterToolbar({
   search,
@@ -2240,7 +2241,10 @@ export function FilterToolbar({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-2">
+        // Below sm the actions take their own full-width line, so they wrap
+        // inside it; shrink-0 alone kept the line as wide as all its buttons,
+        // and three wide ones ran off a phone.
+        <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-2 max-sm:basis-full">
           {actions}
         </div>
       ) : null}
