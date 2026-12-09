@@ -464,6 +464,8 @@ const DEFAULT_ORDER = managed.map((c) => c.key);
 // Owns the arrangement. A storageKey remembers it across visits;
 // omit it and the arrangement lasts the session, which is what a grid
 // whose columns depend on the signed-in role wants.
+// storage swaps in an app's own store (same getItem / setItem /
+// removeItem as localStorage); defaultHidden starts some columns off.
 const prefs = useColumnPreferences(DEFAULT_ORDER, { storageKey: "txn-columns" });
 
 // Rearranges and filters the built column list to match. "action" stays

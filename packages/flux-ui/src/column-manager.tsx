@@ -23,7 +23,12 @@ import { Button } from "./button";
 import { Checkbox } from "./checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Separator } from "./separator";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./tooltip";
 import { cn } from "./utils";
 
 /**
@@ -130,7 +135,14 @@ function SortableColumnRow({
   /** Why, for the cursor's tooltip and the accessible name. */
   pinnedReason?: string;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id,
     // Both halves matter. `draggable` is the request — a fixed column cannot be
     // picked up. `droppable` is what makes it actually stay put: without it the
@@ -157,7 +169,7 @@ function SortableColumnRow({
         "flex items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-foreground",
         isDragging && "bg-muted opacity-90",
         // No hover affordance on a pinned row: there is nothing to pick up.
-        !isDragging && !pinned && "hover:bg-muted/50"
+        !isDragging && !pinned && "hover:bg-muted/50",
       )}
     >
       {/* The drag listeners live on the grip and the label, not the row, so the
@@ -204,7 +216,10 @@ function SortableColumnRow({
           <TooltipProvider delayDuration={150}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span tabIndex={0} className="shrink-0 cursor-not-allowed rounded-sm">
+                <span
+                  tabIndex={0}
+                  className="shrink-0 cursor-not-allowed rounded-sm"
+                >
                   <Checkbox
                     checked
                     disabled
@@ -213,7 +228,9 @@ function SortableColumnRow({
                   />
                 </span>
               </TooltipTrigger>
-              <TooltipContent className="max-w-[15rem]">{visibility.lockedReason}</TooltipContent>
+              <TooltipContent className="max-w-[15rem]">
+                {visibility.lockedReason}
+              </TooltipContent>
             </Tooltip>
           </TooltipProvider>
         ) : (
@@ -278,11 +295,14 @@ export function ColumnManager({
    */
   const immovable = pinnedKeys;
 
-  const byKey = useMemo(() => new Map(columns.map((c) => [c.key, c])), [columns]);
+  const byKey = useMemo(
+    () => new Map(columns.map((c) => [c.key, c])),
+    [columns],
+  );
   /** The arrangement to draw: saved order, minus keys the table no longer has. */
   const ordered = useMemo(
     () => order.map((k) => byKey.get(k)).filter((c): c is ManagedColumn => !!c),
-    [order, byKey]
+    [order, byKey],
   );
 
   /**
@@ -291,12 +311,13 @@ export function ColumnManager({
    * whether there is a custom arrangement to reset at all.
    */
   const isCustomised =
-    order.join("|") !== columns.map((c) => c.key).join("|") || hidden.length > 0;
+    order.join("|") !== columns.map((c) => c.key).join("|") ||
+    hidden.length > 0;
 
   const toggleVisibility = (key: string) => {
     if (!onHiddenKeysChange || fixedKeys.includes(key)) return;
     onHiddenKeysChange(
-      hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key]
+      hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key],
     );
   };
 
@@ -311,13 +332,15 @@ export function ColumnManager({
    */
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
 
   /** The keys that can actually move, in their current order. */
   const movableKeys = useMemo(
     () => order.filter((k) => !immovable.includes(k)),
-    [order, immovable]
+    [order, immovable],
   );
 
   /**
@@ -339,7 +362,9 @@ export function ColumnManager({
 
     const moved = arrayMove(movableKeys, from, to);
     let next = 0;
-    onOrderChange(order.map((key) => (immovable.includes(key) ? key : moved[next++])));
+    onOrderChange(
+      order.map((key) => (immovable.includes(key) ? key : moved[next++])),
+    );
   };
 
   return (
@@ -358,7 +383,7 @@ export function ColumnManager({
             // Dark text and a visible lift: elevation.control's shadow-sm barely
             // reads at this compact size. Matches ToolbarButton beside it.
             "h-auto min-h-0 shrink-0 py-1 text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.08),0_2px_8px_rgba(15,23,42,0.12)]",
-            className
+            className,
           )}
         >
           {iconOnly ? null : label}
@@ -375,13 +400,22 @@ export function ColumnManager({
         className="flex max-h-[var(--radix-popover-content-available-height)] w-56 flex-col overflow-hidden p-2"
       >
         <p className="shrink-0 px-2 pb-1.5 text-[11px] font-medium text-muted-foreground">
-          {canToggleVisibility ? "Drag to reorder · tick to show" : "Drag to reorder"}
+          {canToggleVisibility
+            ? "Drag to reorder · tick to show"
+            : "Drag to reorder"}
         </p>
 
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={onDragEnd}
+        >
           {/* Only the movable keys are sortable; a fixed one is neither a
               drag source nor a drop target. */}
-          <SortableContext items={movableKeys} strategy={verticalListSortingStrategy}>
+          <SortableContext
+            items={movableKeys}
+            strategy={verticalListSortingStrategy}
+          >
             <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
               {ordered.map((col) => (
                 <SortableColumnRow
@@ -397,7 +431,9 @@ export function ColumnManager({
                           // A fixed column keeps a box rather than having none,
                           // so the list reads as one set of columns with some
                           // locked, not two lists.
-                          lockedReason: fixedKeys.includes(col.key) ? fixedReason : undefined,
+                          lockedReason: fixedKeys.includes(col.key)
+                            ? fixedReason
+                            : undefined,
                           onToggle: () => toggleVisibility(col.key),
                         }
                       : undefined
@@ -442,6 +478,17 @@ export interface ColumnPreferences {
   hidden: string[];
 }
 
+/**
+ * Where a saved arrangement is kept. `localStorage`'s own three methods, so an
+ * app with a hardened store (one that survives a private window or a full
+ * quota, say) hands that in instead.
+ */
+export interface ColumnPreferenceStorage {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+  removeItem: (key: string) => void;
+}
+
 export interface UseColumnPreferencesOptions {
   /**
    * `localStorage` key. Omit and the arrangement lives only for the session —
@@ -450,6 +497,10 @@ export interface UseColumnPreferencesOptions {
    * no longer exist.
    */
   storageKey?: string;
+  /** Where `storageKey` is read and written. Defaults to `window.localStorage`. */
+  storage?: ColumnPreferenceStorage;
+  /** Columns hidden until the user says otherwise, and again after a reset. */
+  defaultHidden?: string[];
 }
 
 export interface UseColumnPreferencesResult extends ColumnPreferences {
@@ -464,6 +515,23 @@ export interface UseColumnPreferencesResult extends ColumnPreferences {
 }
 
 /**
+ * `window.localStorage`, looked up per call: the lookup itself throws where
+ * site data is blocked, and there is no window on the server.
+ */
+const browserStorage: ColumnPreferenceStorage = {
+  getItem: (key) =>
+    typeof window === "undefined" ? null : window.localStorage.getItem(key),
+  setItem: (key, value) => {
+    if (typeof window !== "undefined") window.localStorage.setItem(key, value);
+  },
+  removeItem: (key) => {
+    if (typeof window !== "undefined") window.localStorage.removeItem(key);
+  },
+};
+
+const NO_HIDDEN: string[] = [];
+
+/**
  * Owns a grid's column arrangement, optionally persisted.
  *
  * `defaultOrder` is the source of truth for which columns exist: a stored order
@@ -473,25 +541,32 @@ export interface UseColumnPreferencesResult extends ColumnPreferences {
  */
 export function useColumnPreferences(
   defaultOrder: string[],
-  { storageKey }: UseColumnPreferencesOptions = {}
+  {
+    storageKey,
+    storage = browserStorage,
+    defaultHidden = NO_HIDDEN,
+  }: UseColumnPreferencesOptions = {},
 ): UseColumnPreferencesResult {
   const defaultKey = defaultOrder.join("|");
+  const defaultHiddenKey = defaultHidden.join("|");
 
-  const [prefs, setPrefs] = useState<ColumnPreferences>({ order: defaultOrder, hidden: [] });
+  const [prefs, setPrefs] = useState<ColumnPreferences>({
+    order: defaultOrder,
+    hidden: defaultHidden,
+  });
 
   /**
    * Read in an effect rather than a lazy initialiser: this package renders on
-   * the server too, and reading `localStorage` during the first render would
-   * make the server and client trees disagree.
+   * the server too, and reading storage during the first render would make
+   * the server and client trees disagree.
    */
   useEffect(() => {
-    if (!storageKey || typeof window === "undefined") return;
+    if (!storageKey) return;
     try {
-      const raw = window.localStorage.getItem(storageKey);
+      const raw = storage.getItem(storageKey);
       if (!raw) return;
       const saved = JSON.parse(raw) as Partial<ColumnPreferences>;
       const savedOrder = Array.isArray(saved.order) ? saved.order : [];
-      const savedHidden = Array.isArray(saved.hidden) ? saved.hidden : [];
       const known = new Set(defaultOrder);
       setPrefs({
         // Keep the saved arrangement for columns that still exist, then append
@@ -500,48 +575,53 @@ export function useColumnPreferences(
           ...savedOrder.filter((k) => known.has(k)),
           ...defaultOrder.filter((k) => !savedOrder.includes(k)),
         ],
-        hidden: savedHidden.filter((k) => known.has(k)),
+        // A save with no hidden list (only a drag so far) keeps the default.
+        hidden: Array.isArray(saved.hidden)
+          ? saved.hidden.filter((k) => known.has(k))
+          : defaultHidden,
       });
     } catch {
       // Corrupt or unreadable storage (private mode, a bad hand-edit) is not
       // worth breaking a table over — the default arrangement is a fine answer.
     }
-    // `defaultKey` rather than `defaultOrder`: a column list rebuilt on every
+    // The `…Key` strings rather than the arrays: a column list rebuilt on every
     // render is a new array each time, which would re-read storage forever.
+    // `storage` is left out for the same reason: an adapter built inline is new
+    // every render, and swapping stores under a mounted grid is not a use case.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey, defaultKey]);
+  }, [storageKey, defaultKey, defaultHiddenKey]);
 
   const persist = useCallback(
     (next: ColumnPreferences) => {
       setPrefs(next);
-      if (!storageKey || typeof window === "undefined") return;
+      if (!storageKey) return;
       try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
+        storage.setItem(storageKey, JSON.stringify(next));
       } catch {
         // Storage full or blocked. The arrangement still applies this session.
       }
     },
-    [storageKey]
+    [storageKey, storage],
   );
 
   const setOrder = useCallback(
     (order: string[]) => persist({ order, hidden: prefs.hidden }),
-    [persist, prefs.hidden]
+    [persist, prefs.hidden],
   );
   const setHidden = useCallback(
     (hidden: string[]) => persist({ order: prefs.order, hidden }),
-    [persist, prefs.order]
+    [persist, prefs.order],
   );
   const reset = useCallback(() => {
-    setPrefs({ order: defaultOrder, hidden: [] });
-    if (!storageKey || typeof window === "undefined") return;
+    setPrefs({ order: defaultOrder, hidden: defaultHidden });
+    if (!storageKey) return;
     try {
-      window.localStorage.removeItem(storageKey);
+      storage.removeItem(storageKey);
     } catch {
       // See persist().
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey, defaultKey]);
+  }, [storageKey, storage, defaultKey, defaultHiddenKey]);
 
   return {
     order: prefs.order,
@@ -570,7 +650,7 @@ export function useColumnPreferences(
 export function applyColumnPreferences<T extends { key: string }>(
   columns: T[],
   { order, hidden }: Partial<ColumnPreferences> = {},
-  pinnedKeys: string[] = ["action"]
+  pinnedKeys: string[] = ["action"],
 ): T[] {
   const pinned = columns.filter((c) => pinnedKeys.includes(c.key));
   const movable = columns.filter((c) => !pinnedKeys.includes(c.key));
