@@ -2,8 +2,9 @@
 
 import { cn } from "./utils";
 import { elevation } from "./elevation";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 import { Loader2 } from "lucide-react";
-import { type ButtonHTMLAttributes, forwardRef } from "react";
+import { type ButtonHTMLAttributes, type ReactNode, forwardRef } from "react";
 
 export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   "aria-label": string;
@@ -11,6 +12,13 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   isLoading?: boolean;
   rounded?: "sm" | "md" | "lg" | "full";
+  /**
+   * The hover and focus tooltip, a flux `Tooltip`. Defaults to the
+   * `aria-label`; pass richer content here, or `false` for none (a button whose
+   * meaning is already on screen). A disabled button fires no pointer events,
+   * so it shows none either.
+   */
+  tooltip?: ReactNode | false;
 }
 
 const variantClasses: Record<NonNullable<IconButtonProps["variant"]>, string> = {
@@ -60,15 +68,15 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       disabled,
       children,
       "aria-label": ariaLabel,
+      tooltip,
       ...props
     },
     ref
   ) => {
-    return (
+    const button = (
       <button
         ref={ref}
         aria-label={ariaLabel}
-        title={ariaLabel}
         disabled={disabled || isLoading}
         className={cn(
           "inline-flex shrink-0 items-center justify-center font-medium",
@@ -88,6 +96,17 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
           children
         )}
       </button>
+    );
+    const label = tooltip ?? ariaLabel;
+    if (label === false || label === "" || label == null) return button;
+    // Own provider, as CopyableCell does, so it works in an app that mounts none.
+    return (
+      <TooltipProvider delayDuration={200}>
+        <Tooltip>
+          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     );
   }
 );

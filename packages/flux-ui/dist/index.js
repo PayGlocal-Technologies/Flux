@@ -8633,7 +8633,7 @@ CountrySelect.displayName = "CountrySelect";
 // src/icon-button.tsx
 import { Loader2 as Loader23 } from "lucide-react";
 import { forwardRef as forwardRef52 } from "react";
-import { jsx as jsx76 } from "react/jsx-runtime";
+import { jsx as jsx76, jsxs as jsxs50 } from "react/jsx-runtime";
 var variantClasses4 = {
   primary: `bg-primary text-primary-foreground border border-primary ${elevation.control} hover:bg-[var(--primary-hover)]`,
   secondary: `bg-muted text-foreground border border-border ${elevation.control} hover:bg-muted/85 dark:bg-muted/35 dark:text-foreground dark:border-border dark:hover:bg-muted/55`,
@@ -8671,14 +8671,14 @@ var IconButton = forwardRef52(
     disabled,
     children,
     "aria-label": ariaLabel,
+    tooltip,
     ...props
   }, ref) => {
-    return /* @__PURE__ */ jsx76(
+    const button = /* @__PURE__ */ jsx76(
       "button",
       {
         ref,
         "aria-label": ariaLabel,
-        title: ariaLabel,
         disabled: disabled || isLoading,
         className: cn(
           "inline-flex shrink-0 items-center justify-center font-medium",
@@ -8694,6 +8694,12 @@ var IconButton = forwardRef52(
         children: isLoading ? /* @__PURE__ */ jsx76(Loader23, { className: cn("animate-spin", iconSizeClasses[size]) }) : children
       }
     );
+    const label = tooltip ?? ariaLabel;
+    if (label === false || label === "" || label == null) return button;
+    return /* @__PURE__ */ jsx76(TooltipProvider, { delayDuration: 200, children: /* @__PURE__ */ jsxs50(Tooltip, { children: [
+      /* @__PURE__ */ jsx76(TooltipTrigger, { asChild: true, children: button }),
+      /* @__PURE__ */ jsx76(TooltipContent, { children: label })
+    ] }) });
   }
 );
 IconButton.displayName = "IconButton";
@@ -8703,7 +8709,7 @@ import * as React51 from "react";
 import { createPortal as createPortal2 } from "react-dom";
 import { RemoveScroll as RemoveScroll3 } from "react-remove-scroll";
 import { Clock as Clock2, ChevronDown as ChevronDown11, X as X11 } from "lucide-react";
-import { Fragment as Fragment15, jsx as jsx77, jsxs as jsxs50 } from "react/jsx-runtime";
+import { Fragment as Fragment15, jsx as jsx77, jsxs as jsxs51 } from "react/jsx-runtime";
 function pad2(n) {
   return String(n).padStart(2, "0");
 }
@@ -8775,7 +8781,7 @@ function ScrollColumn({
       scrollToIndex(clamped, "smooth");
     }, 80);
   }
-  return /* @__PURE__ */ jsxs50("div", { className: "relative flex flex-col items-center", style: { width: 64 }, children: [
+  return /* @__PURE__ */ jsxs51("div", { className: "relative flex flex-col items-center", style: { width: 64 }, children: [
     /* @__PURE__ */ jsx77(
       "div",
       {
@@ -8787,7 +8793,7 @@ function ScrollColumn({
         }
       }
     ),
-    /* @__PURE__ */ jsxs50(
+    /* @__PURE__ */ jsxs51(
       "div",
       {
         ref: containerRef,
@@ -8926,7 +8932,7 @@ var TimePicker = React51.forwardRef(
       e.stopPropagation();
       onValueChange("");
     }
-    const panel = open ? /* @__PURE__ */ jsx77(RemoveScroll3, { allowPinchZoom: true, children: /* @__PURE__ */ jsxs50(
+    const panel = open ? /* @__PURE__ */ jsx77(RemoveScroll3, { allowPinchZoom: true, children: /* @__PURE__ */ jsxs51(
       "div",
       {
         ref: panelRef,
@@ -8947,11 +8953,11 @@ var TimePicker = React51.forwardRef(
           pointerEvents: "auto"
         },
         children: [
-          /* @__PURE__ */ jsxs50("div", { className: "flex items-center gap-1.5 border-b border-border px-4 py-2.5", children: [
+          /* @__PURE__ */ jsxs51("div", { className: "flex items-center gap-1.5 border-b border-border px-4 py-2.5", children: [
             /* @__PURE__ */ jsx77(Clock2, { className: "size-3.5 text-muted-foreground" }),
             /* @__PURE__ */ jsx77("span", { className: "text-[13px] font-medium text-muted-foreground", children: value ? displayTime2(value, use24Hour) : "\u2014" })
           ] }),
-          /* @__PURE__ */ jsxs50(
+          /* @__PURE__ */ jsxs51(
             "div",
             {
               className: "flex items-center justify-around px-2 pt-2 pb-0.5",
@@ -8963,7 +8969,7 @@ var TimePicker = React51.forwardRef(
               ]
             }
           ),
-          /* @__PURE__ */ jsxs50("div", { className: "flex items-center justify-around px-2 pb-3", children: [
+          /* @__PURE__ */ jsxs51("div", { className: "flex items-center justify-around px-2 pb-3", children: [
             /* @__PURE__ */ jsx77(
               ScrollColumn,
               {
@@ -8985,7 +8991,7 @@ var TimePicker = React51.forwardRef(
                 getKey: (m) => m
               }
             ),
-            !use24Hour && /* @__PURE__ */ jsxs50(Fragment15, { children: [
+            !use24Hour && /* @__PURE__ */ jsxs51(Fragment15, { children: [
               /* @__PURE__ */ jsx77("div", { className: "w-px self-stretch bg-border mx-1" }),
               /* @__PURE__ */ jsx77(
                 ScrollColumn,
@@ -9007,9 +9013,9 @@ var TimePicker = React51.forwardRef(
       if (typeof ref === "function") ref(el);
       else if (ref) ref.current = el;
     }
-    return /* @__PURE__ */ jsxs50("div", { className: cn("relative", className), children: [
+    return /* @__PURE__ */ jsxs51("div", { className: cn("relative", className), children: [
       label && /* @__PURE__ */ jsx77("p", { className: "mb-1.5 text-sm font-medium text-foreground", children: label }),
-      /* @__PURE__ */ jsxs50(
+      /* @__PURE__ */ jsxs51(
         "button",
         {
           ref: mergeRef,
@@ -9063,7 +9069,7 @@ TimePicker.displayName = "TimePicker";
 
 // src/heading.tsx
 import * as React52 from "react";
-import { jsx as jsx78, jsxs as jsxs51 } from "react/jsx-runtime";
+import { jsx as jsx78, jsxs as jsxs52 } from "react/jsx-runtime";
 var headingSizeClasses = {
   xs: "text-sm font-semibold",
   sm: "text-base font-semibold",
@@ -9181,7 +9187,7 @@ var MetricText = React52.forwardRef(
     children,
     ...props
   }, ref) => {
-    return /* @__PURE__ */ jsxs51(
+    return /* @__PURE__ */ jsxs52(
       "span",
       {
         ref,
@@ -9405,7 +9411,7 @@ function formatMonthLabel(monthKey2) {
 }
 
 // src/filter-chips.tsx
-import { Fragment as Fragment16, jsx as jsx81, jsxs as jsxs52 } from "react/jsx-runtime";
+import { Fragment as Fragment16, jsx as jsx81, jsxs as jsxs53 } from "react/jsx-runtime";
 var POPOVER_FIT = "flex max-h-[var(--radix-popover-content-available-height)] flex-col overflow-hidden";
 var FILTER_SCROLL_AREA = "min-h-0 flex-1 overflow-y-auto";
 var FilterChipGroupContext = createContext5(null);
@@ -9550,7 +9556,7 @@ function FilterChipActions({
   applyDisabled,
   hideClear
 }) {
-  return /* @__PURE__ */ jsxs52(
+  return /* @__PURE__ */ jsxs53(
     "div",
     {
       className: cn(
@@ -9602,7 +9608,7 @@ function FilterChip({
     open: controlledOpen,
     onOpenChange: controlledOnOpenChange
   });
-  return /* @__PURE__ */ jsxs52(
+  return /* @__PURE__ */ jsxs53(
     Popover,
     {
       open,
@@ -9611,7 +9617,7 @@ function FilterChip({
         if (next) onOpen?.();
       },
       children: [
-        /* @__PURE__ */ jsxs52(FilterChipShell, { active, children: [
+        /* @__PURE__ */ jsxs53(FilterChipShell, { active, children: [
           active && onClear ? /* @__PURE__ */ jsx81(
             FilterChipClearButton,
             {
@@ -9670,7 +9676,7 @@ function SelectFilterChip({
   const toggle = (value) => setDraft(
     (prev) => prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
   );
-  return /* @__PURE__ */ jsxs52(
+  return /* @__PURE__ */ jsxs53(
     FilterChip,
     {
       chipKey: key,
@@ -9740,7 +9746,7 @@ function FilterChipPanel({
   onInvertChange,
   invertLabel
 }) {
-  return /* @__PURE__ */ jsxs52("div", { className: "flex min-h-0 w-60 flex-1 flex-col", children: [
+  return /* @__PURE__ */ jsxs53("div", { className: "flex min-h-0 w-60 flex-1 flex-col", children: [
     query !== void 0 ? /* @__PURE__ */ jsx81("div", { className: "shrink-0 border-b border-border p-2", children: /* @__PURE__ */ jsx81(
       Input,
       {
@@ -9750,7 +9756,7 @@ function FilterChipPanel({
         className: "h-8 text-[12.5px]"
       }
     ) }) : null,
-    /* @__PURE__ */ jsx81("div", { className: cn("max-h-64 space-y-0.5 p-2", FILTER_SCROLL_AREA), children: options.length === 0 ? /* @__PURE__ */ jsx81("p", { className: "px-1 py-4 text-center text-[12.5px] text-muted-foreground", children: emptyText ?? "No matches" }) : options.map((option) => /* @__PURE__ */ jsxs52(
+    /* @__PURE__ */ jsx81("div", { className: cn("max-h-64 space-y-0.5 p-2", FILTER_SCROLL_AREA), children: options.length === 0 ? /* @__PURE__ */ jsx81("p", { className: "px-1 py-4 text-center text-[12.5px] text-muted-foreground", children: emptyText ?? "No matches" }) : options.map((option) => /* @__PURE__ */ jsxs53(
       "label",
       {
         className: "flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-[12.5px] text-foreground hover:bg-muted/50",
@@ -9769,7 +9775,7 @@ function FilterChipPanel({
       },
       option.value
     )) }),
-    invert !== void 0 ? /* @__PURE__ */ jsxs52("label", { className: "flex shrink-0 cursor-pointer items-center gap-2 border-t border-border px-3 py-2 text-[12.5px] text-foreground", children: [
+    invert !== void 0 ? /* @__PURE__ */ jsxs53("label", { className: "flex shrink-0 cursor-pointer items-center gap-2 border-t border-border px-3 py-2 text-[12.5px] text-foreground", children: [
       /* @__PURE__ */ jsx81(
         Checkbox,
         {
@@ -9807,7 +9813,7 @@ function SingleSelectFilterChip({
       open: chip.open,
       onOpenChange: chip.onOpenChange,
       onClear: clearable ? () => onChange("") : void 0,
-      children: /* @__PURE__ */ jsx81("div", { className: cn("max-h-64 w-52 p-1.5", FILTER_SCROLL_AREA), children: options.map((option) => /* @__PURE__ */ jsxs52(
+      children: /* @__PURE__ */ jsx81("div", { className: cn("max-h-64 w-52 p-1.5", FILTER_SCROLL_AREA), children: options.map((option) => /* @__PURE__ */ jsxs53(
         Button,
         {
           type: "button",
@@ -9900,7 +9906,7 @@ function RangeEndTab({
         "h-auto min-w-0 justify-start rounded-md border px-2.5 py-1.5 text-left",
         active ? "border-primary/60 bg-primary/5 hover:bg-primary/5" : "border-border"
       ),
-      children: /* @__PURE__ */ jsxs52("span", { className: "flex min-w-0 flex-col items-start gap-0.5", children: [
+      children: /* @__PURE__ */ jsxs53("span", { className: "flex min-w-0 flex-col items-start gap-0.5", children: [
         /* @__PURE__ */ jsx81(
           "span",
           {
@@ -10012,7 +10018,7 @@ function DateRangeFilterChip({
     setRelativeDraft(relative);
     chip.onOpenChange(false);
   };
-  return /* @__PURE__ */ jsxs52(
+  return /* @__PURE__ */ jsxs53(
     FilterChip,
     {
       chipKey,
@@ -10035,7 +10041,7 @@ function DateRangeFilterChip({
         setRelativeDraft(EMPTY_RELATIVE_RANGE);
       },
       children: [
-        /* @__PURE__ */ jsxs52(
+        /* @__PURE__ */ jsxs53(
           "div",
           {
             className: cn(
@@ -10049,13 +10055,13 @@ function DateRangeFilterChip({
                 {
                   value: mode,
                   onValueChange: (v) => setMode(v),
-                  children: /* @__PURE__ */ jsxs52(TabsList, { className: "w-full", children: [
+                  children: /* @__PURE__ */ jsxs53(TabsList, { className: "w-full", children: [
                     /* @__PURE__ */ jsx81(TabsTrigger, { value: "absolute", className: "flex-1", children: "Date range" }),
                     /* @__PURE__ */ jsx81(TabsTrigger, { value: "relative", className: "flex-1", children: "Last\u2026" })
                   ] })
                 }
               ) : null,
-              isRelative ? /* @__PURE__ */ jsx81("div", { className: "grid grid-cols-2 gap-2", children: RELATIVE_UNITS.map((unit) => /* @__PURE__ */ jsxs52("label", { className: "space-y-1.5", children: [
+              isRelative ? /* @__PURE__ */ jsx81("div", { className: "grid grid-cols-2 gap-2", children: RELATIVE_UNITS.map((unit) => /* @__PURE__ */ jsxs53("label", { className: "space-y-1.5", children: [
                 /* @__PURE__ */ jsx81("span", { className: "text-[11px] font-medium text-muted-foreground", children: unit.label }),
                 /* @__PURE__ */ jsx81(
                   Input,
@@ -10072,8 +10078,8 @@ function DateRangeFilterChip({
                     className: "h-8 text-[12.5px]"
                   }
                 )
-              ] }, unit.key)) }) : /* @__PURE__ */ jsxs52(Fragment16, { children: [
-                withTime ? /* @__PURE__ */ jsxs52("div", { className: "grid grid-cols-2 gap-2", children: [
+              ] }, unit.key)) }) : /* @__PURE__ */ jsxs53(Fragment16, { children: [
+                withTime ? /* @__PURE__ */ jsxs53("div", { className: "grid grid-cols-2 gap-2", children: [
                   /* @__PURE__ */ jsx81(
                     RangeEndTab,
                     {
@@ -10095,7 +10101,7 @@ function DateRangeFilterChip({
                     }
                   )
                 ] }) : null,
-                /* @__PURE__ */ jsxs52("div", { className: "flex items-start gap-2", children: [
+                /* @__PURE__ */ jsxs53("div", { className: "flex items-start gap-2", children: [
                   /* @__PURE__ */ jsx81("div", { className: "w-[296px] shrink-0", children: /* @__PURE__ */ jsx81(
                     Calendar,
                     {
@@ -10127,7 +10133,7 @@ function DateRangeFilterChip({
                       );
                     };
                     const pm = h >= 12;
-                    return /* @__PURE__ */ jsxs52(Fragment16, { children: [
+                    return /* @__PURE__ */ jsxs53(Fragment16, { children: [
                       /* @__PURE__ */ jsx81(
                         TimeColumn,
                         {
@@ -10226,7 +10232,7 @@ function MonthRangeFilterChip({
     setAwaitingEnd(false);
   };
   const summary = `${formatMonthLabel(draft.start)} \u2013 ${formatMonthLabel(draft.end)}`;
-  return /* @__PURE__ */ jsxs52(
+  return /* @__PURE__ */ jsxs53(
     Popover,
     {
       open: chip.open,
@@ -10246,14 +10252,14 @@ function MonthRangeFilterChip({
             active: true
           }
         ) }) }),
-        /* @__PURE__ */ jsxs52(
+        /* @__PURE__ */ jsxs53(
           PopoverContent,
           {
             align: "end",
             className: "w-60 p-3",
             onCloseAutoFocus: chip.onCloseAutoFocus,
             children: [
-              /* @__PURE__ */ jsxs52("div", { className: "flex items-center justify-between", children: [
+              /* @__PURE__ */ jsxs53("div", { className: "flex items-center justify-between", children: [
                 /* @__PURE__ */ jsx81(
                   IconButton,
                   {
@@ -10284,7 +10290,7 @@ function MonthRangeFilterChip({
                 const isEdge = monthValue === draft.start || monthValue === draft.end;
                 const isBetween = monthValue > draft.start && monthValue < draft.end;
                 const hasData = monthsWithData.has(monthValue);
-                return /* @__PURE__ */ jsxs52(
+                return /* @__PURE__ */ jsxs53(
                   Button,
                   {
                     type: "button",
@@ -10325,7 +10331,7 @@ function MonthRangeFilterChip({
                 }
               ),
               /* @__PURE__ */ jsx81(Separator, { className: "my-2" }),
-              /* @__PURE__ */ jsxs52("div", { className: "flex items-center justify-between gap-2", children: [
+              /* @__PURE__ */ jsxs53("div", { className: "flex items-center justify-between gap-2", children: [
                 /* @__PURE__ */ jsx81(
                   Button,
                   {
@@ -10379,7 +10385,7 @@ function TextFilterChip({
     onChange(draft.trim());
     chip.onOpenChange(false);
   };
-  return /* @__PURE__ */ jsxs52(
+  return /* @__PURE__ */ jsxs53(
     FilterChip,
     {
       chipKey: key,
@@ -10394,7 +10400,7 @@ function TextFilterChip({
         setDraft("");
       },
       children: [
-        /* @__PURE__ */ jsxs52("div", { className: "w-64 space-y-1.5 p-3", children: [
+        /* @__PURE__ */ jsxs53("div", { className: "w-64 space-y-1.5 p-3", children: [
           /* @__PURE__ */ jsx81("p", { className: "text-[11px] font-medium text-muted-foreground", children: fieldLabel ?? `${label} contains` }),
           /* @__PURE__ */ jsx81(
             Input,
@@ -10445,7 +10451,7 @@ function NumberRangeFilterChip({
   const [draft, setDraft] = useState24(value);
   const isActive = !!(value.min || value.max);
   const inverted = !!draft.min && !!draft.max && Number(draft.min) > Number(draft.max);
-  return /* @__PURE__ */ jsxs52(
+  return /* @__PURE__ */ jsxs53(
     FilterChip,
     {
       chipKey,
@@ -10460,10 +10466,10 @@ function NumberRangeFilterChip({
         setDraft({ min: "", max: "" });
       },
       children: [
-        /* @__PURE__ */ jsxs52("div", { className: "w-56 space-y-3 p-3", children: [
-          ["min", "max"].map((end) => /* @__PURE__ */ jsxs52("label", { className: "block space-y-1", children: [
+        /* @__PURE__ */ jsxs53("div", { className: "w-56 space-y-3 p-3", children: [
+          ["min", "max"].map((end) => /* @__PURE__ */ jsxs53("label", { className: "block space-y-1", children: [
             /* @__PURE__ */ jsx81("span", { className: "text-[11px] font-medium capitalize text-muted-foreground", children: end }),
-            /* @__PURE__ */ jsxs52("div", { className: "relative", children: [
+            /* @__PURE__ */ jsxs53("div", { className: "relative", children: [
               prefix ? /* @__PURE__ */ jsx81("span", { className: "pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[12.5px] text-muted-foreground", children: prefix }) : null,
               /* @__PURE__ */ jsx81(
                 Input,
@@ -10607,7 +10613,7 @@ function AddFilterMenu({
     }
   };
   const activeCount = filters.filter((f) => (f.activeCount ?? 0) > 0).length;
-  return /* @__PURE__ */ jsxs52(
+  return /* @__PURE__ */ jsxs53(
     Popover,
     {
       open,
@@ -10625,7 +10631,7 @@ function AddFilterMenu({
             "aria-label": activeCount > 0 ? `${label}. ${activeCount} filters applied.` : label
           }
         ) }) }),
-        /* @__PURE__ */ jsxs52(
+        /* @__PURE__ */ jsxs53(
           PopoverContent,
           {
             align,
@@ -10633,7 +10639,7 @@ function AddFilterMenu({
             onKeyDown,
             onCloseAutoFocus,
             children: [
-              /* @__PURE__ */ jsxs52("div", { className: "flex h-10 shrink-0 items-center gap-2 border-b border-border px-3", children: [
+              /* @__PURE__ */ jsxs53("div", { className: "flex h-10 shrink-0 items-center gap-2 border-b border-border px-3", children: [
                 /* @__PURE__ */ jsx81(
                   Search6,
                   {
@@ -10661,7 +10667,7 @@ function AddFilterMenu({
                   id: listId,
                   role: "listbox",
                   className: cn("max-h-80 p-1", FILTER_SCROLL_AREA),
-                  children: rows.length === 0 ? /* @__PURE__ */ jsxs52("p", { className: "px-2 py-6 text-center text-[12.5px] text-muted-foreground", children: [
+                  children: rows.length === 0 ? /* @__PURE__ */ jsxs53("p", { className: "px-2 py-6 text-center text-[12.5px] text-muted-foreground", children: [
                     "Nothing matches \u201C",
                     query,
                     "\u201D."
@@ -10686,11 +10692,11 @@ function AddFilterMenu({
                           "flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-foreground",
                           i === cursor && "bg-muted"
                         ),
-                        children: row.kind === "value" ? /* @__PURE__ */ jsxs52(Fragment16, { children: [
+                        children: row.kind === "value" ? /* @__PURE__ */ jsxs53(Fragment16, { children: [
                           row.option.icon,
                           /* @__PURE__ */ jsx81("span", { className: "min-w-0 flex-1 truncate", children: row.option.label }),
                           /* @__PURE__ */ jsx81("span", { className: "shrink-0 text-[11px] text-muted-foreground", children: row.filter.label })
-                        ] }) : /* @__PURE__ */ jsxs52(Fragment16, { children: [
+                        ] }) : /* @__PURE__ */ jsxs53(Fragment16, { children: [
                           /* @__PURE__ */ jsx81("span", { className: "min-w-0 flex-1 truncate", children: row.filter.label }),
                           row.filter.activeCount ? /* @__PURE__ */ jsx81("span", { className: "shrink-0 rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold tabular-nums text-primary", children: row.filter.activeCount }) : null,
                           visibleKeys.includes(row.filter.key) ? /* @__PURE__ */ jsx81(
@@ -10723,8 +10729,8 @@ function FilterToolbar({
   return (
     // `items-start` keeps the actions level with the FIRST line once the chips
     // wrap onto a second.
-    /* @__PURE__ */ jsxs52("div", { className: cn("flex items-start gap-2 max-sm:flex-wrap", className), children: [
-      /* @__PURE__ */ jsxs52("div", { className: "flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full", children: [
+    /* @__PURE__ */ jsxs53("div", { className: cn("flex items-start gap-2 max-sm:flex-wrap", className), children: [
+      /* @__PURE__ */ jsxs53("div", { className: "flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full", children: [
         search ? /* @__PURE__ */ jsx81("div", { className: "contents max-sm:block max-sm:w-full max-sm:[&>*]:w-full", children: search }) : null,
         chips ? /* @__PURE__ */ jsx81(FilterChipGroup, { className: "contents", children: chips }) : null
       ] }),
@@ -10760,7 +10766,7 @@ function ToolbarButton({
 
 // src/calendar-date-chip.tsx
 import { useState as useState25 } from "react";
-import { jsx as jsx82, jsxs as jsxs53 } from "react/jsx-runtime";
+import { jsx as jsx82, jsxs as jsxs54 } from "react/jsx-runtime";
 var PICK_MODES = [
   { value: "single", label: "Single date" },
   { value: "range", label: "Date range" }
@@ -10840,7 +10846,7 @@ function CalendarDateFilterChip({
     chip.onOpenChange(false);
   };
   const hasDraft = !!presetDraft || !!singleDate || !!range?.from;
-  return /* @__PURE__ */ jsxs53(
+  return /* @__PURE__ */ jsxs54(
     FilterChip,
     {
       chipKey: key,
@@ -10852,7 +10858,7 @@ function CalendarDateFilterChip({
       onOpen: reseed,
       onClear: clearable ? clear : void 0,
       children: [
-        /* @__PURE__ */ jsxs53("div", { className: "w-auto p-3", children: [
+        /* @__PURE__ */ jsxs54("div", { className: "w-auto p-3", children: [
           presets?.length ? /* @__PURE__ */ jsx82("div", { className: "mb-3 flex flex-wrap gap-1.5", children: presets.map((p) => /* @__PURE__ */ jsx82(
             Button,
             {

@@ -2445,6 +2445,13 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     size?: "xs" | "sm" | "md" | "lg" | "xl";
     isLoading?: boolean;
     rounded?: "sm" | "md" | "lg" | "full";
+    /**
+     * The hover and focus tooltip, a flux `Tooltip`. Defaults to the
+     * `aria-label`; pass richer content here, or `false` for none (a button whose
+     * meaning is already on screen). A disabled button fires no pointer events,
+     * so it shows none either.
+     */
+    tooltip?: ReactNode | false;
 }
 declare const IconButton: React$1.ForwardRefExoticComponent<IconButtonProps & React$1.RefAttributes<HTMLButtonElement>>;
 
