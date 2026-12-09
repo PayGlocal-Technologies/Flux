@@ -577,7 +577,9 @@ function readSaved(
  *   but kept in storage, so a column that comes and goes between responses
  *   keeps its place and its visibility.
  * - A current key the save never mentions takes its default: hidden when it
- *   is in `defaultHidden`, otherwise shown, after the saved columns.
+ *   is in `defaultHidden`, otherwise shown, after the saved columns. A save
+ *   with a hidden list but no order names every column it hides, so nothing
+ *   in it is undecided.
  */
 export function useColumnPreferences(
   defaultOrder: string[],
@@ -625,8 +627,12 @@ export function useColumnPreferences(
       // Nothing decided about visibility (no save, or one holding only an order).
       return { order, hidden: defaultHidden.filter((k) => known.has(k)) };
     }
-    const decided = new Set([...savedOrder, ...saved.hidden]);
     const savedHidden = saved.hidden.filter((k) => known.has(k));
+    // A hidden list with no order is complete: it was written by something
+    // that kept order and visibility apart, and every column it does not name
+    // was shown on purpose.
+    if (!saved.order) return { order, hidden: savedHidden };
+    const decided = new Set([...savedOrder, ...saved.hidden]);
     return {
       order,
       hidden: [
