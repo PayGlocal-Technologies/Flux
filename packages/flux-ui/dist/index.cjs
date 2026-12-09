@@ -8936,14 +8936,14 @@ var IconButton = (0, import_react19.forwardRef)(
     disabled,
     children,
     "aria-label": ariaLabel,
+    tooltip,
     ...props
   }, ref) => {
-    return /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
+    const button = /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
       "button",
       {
         ref,
         "aria-label": ariaLabel,
-        title: ariaLabel,
         disabled: disabled || isLoading,
         className: cn(
           "inline-flex shrink-0 items-center justify-center font-medium",
@@ -8959,6 +8959,12 @@ var IconButton = (0, import_react19.forwardRef)(
         children: isLoading ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(import_lucide_react42.Loader2, { className: cn("animate-spin", iconSizeClasses[size]) }) : children
       }
     );
+    const label = tooltip ?? ariaLabel;
+    if (label === false || label === "" || label == null) return button;
+    return /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(TooltipProvider, { delayDuration: 200, children: /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(Tooltip, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(TooltipTrigger, { asChild: true, children: button }),
+      /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(TooltipContent, { children: label })
+    ] }) });
   }
 );
 IconButton.displayName = "IconButton";
