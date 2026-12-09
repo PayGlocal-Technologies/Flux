@@ -4863,21 +4863,30 @@ function DataTable({
     const el = scrollRef.current;
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
-    setEdge({
-      start: el.scrollLeft > 1,
-      // 1px of slack: sub-pixel widths mean scrollLeft rarely reaches `max`
-      // exactly, which would leave the end shadow stuck on at full scroll.
-      end: max > 1 && el.scrollLeft < max - 1,
-      // The visible height, for the edge shadows (see the strip before the table).
-      height: el.clientHeight
-    });
+    const start = el.scrollLeft > 1;
+    const end = max > 1 && el.scrollLeft < max - 1;
+    const height = el.clientHeight;
+    setEdge(
+      (prev) => prev.start === start && prev.end === end && prev.height === height ? prev : { start, end, height }
+    );
   }, []);
   (0, import_react10.useEffect)(() => {
+    const el = scrollRef.current;
     const raf = requestAnimationFrame(syncEdges);
-    window.addEventListener("resize", syncEdges);
+    if (!el || typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncEdges);
+      return () => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener("resize", syncEdges);
+      };
+    }
+    const observer = new ResizeObserver(syncEdges);
+    observer.observe(el);
+    const table = el.querySelector("table");
+    if (table) observer.observe(table);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", syncEdges);
+      observer.disconnect();
     };
   }, [syncEdges, columns.length, paginated.length]);
   const isRowClickTarget = (target, rowEl) => {
