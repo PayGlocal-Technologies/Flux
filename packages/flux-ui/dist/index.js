@@ -5993,6 +5993,20 @@ var browserStorage = {
   }
 };
 var NO_HIDDEN = [];
+var NOTHING_SAVED = { order: null, hidden: null };
+function readSaved(storage, storageKey) {
+  try {
+    const raw = storage.getItem(storageKey);
+    if (!raw) return NOTHING_SAVED;
+    const saved = JSON.parse(raw);
+    return {
+      order: Array.isArray(saved?.order) ? saved.order : null,
+      hidden: Array.isArray(saved?.hidden) ? saved.hidden : null
+    };
+  } catch {
+    return NOTHING_SAVED;
+  }
+}
 function useColumnPreferences(defaultOrder, {
   storageKey,
   storage = browserStorage,
@@ -6000,41 +6014,51 @@ function useColumnPreferences(defaultOrder, {
 } = {}) {
   const defaultKey = defaultOrder.join("|");
   const defaultHiddenKey = defaultHidden.join("|");
-  const [prefs, setPrefs] = useState15({
-    order: defaultOrder,
-    hidden: defaultHidden
-  });
+  const [saved, setSaved] = useState15(NOTHING_SAVED);
   useEffect8(() => {
     if (!storageKey) return;
-    try {
-      const raw = storage.getItem(storageKey);
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      const savedOrder = Array.isArray(saved.order) ? saved.order : [];
-      const known = new Set(defaultOrder);
-      setPrefs({
-        // Keep the saved arrangement for columns that still exist, then append
-        // anything new in its declared position at the end.
-        order: [
-          ...savedOrder.filter((k) => known.has(k)),
-          ...defaultOrder.filter((k) => !savedOrder.includes(k))
-        ],
-        // A save with no hidden list (only a drag so far) keeps the default.
-        hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((k) => known.has(k)) : defaultHidden
-      });
-    } catch {
+    setSaved(readSaved(storage, storageKey));
+  }, [storageKey]);
+  const prefs = useMemo8(() => {
+    const known = new Set(defaultOrder);
+    const savedOrder = saved.order ?? [];
+    const order = saved.order ? [
+      // Keep the saved arrangement for columns that still exist, then
+      // append anything new in its declared position at the end.
+      ...savedOrder.filter((k) => known.has(k)),
+      ...defaultOrder.filter((k) => !savedOrder.includes(k))
+    ] : defaultOrder;
+    if (!saved.hidden) {
+      return { order, hidden: defaultHidden.filter((k) => known.has(k)) };
     }
-  }, [storageKey, defaultKey, defaultHiddenKey]);
+    const decided = /* @__PURE__ */ new Set([...savedOrder, ...saved.hidden]);
+    const savedHidden = saved.hidden.filter((k) => known.has(k));
+    return {
+      order,
+      hidden: [
+        ...savedHidden,
+        ...defaultHidden.filter(
+          (k) => known.has(k) && !decided.has(k) && !savedHidden.includes(k)
+        )
+      ]
+    };
+  }, [saved, defaultKey, defaultHiddenKey]);
   const persist = useCallback3(
     (next) => {
-      setPrefs(next);
+      const known = new Set(next.order);
+      const keep = (list) => (list ?? []).filter((k) => !known.has(k));
+      const written = {
+        order: [...next.order, ...keep(saved.order)],
+        hidden: [...next.hidden, ...keep(saved.hidden)]
+      };
+      setSaved(written);
       if (!storageKey) return;
       try {
-        storage.setItem(storageKey, JSON.stringify(next));
+        storage.setItem(storageKey, JSON.stringify(written));
       } catch {
       }
     },
-    [storageKey, storage]
+    [storageKey, storage, saved]
   );
   const setOrder = useCallback3(
     (order) => persist({ order, hidden: prefs.hidden }),
@@ -6045,13 +6069,13 @@ function useColumnPreferences(defaultOrder, {
     [persist, prefs.order]
   );
   const reset = useCallback3(() => {
-    setPrefs({ order: defaultOrder, hidden: defaultHidden });
+    setSaved(NOTHING_SAVED);
     if (!storageKey) return;
     try {
       storage.removeItem(storageKey);
     } catch {
     }
-  }, [storageKey, storage, defaultKey, defaultHiddenKey]);
+  }, [storageKey, storage]);
   return {
     order: prefs.order,
     hidden: prefs.hidden,
