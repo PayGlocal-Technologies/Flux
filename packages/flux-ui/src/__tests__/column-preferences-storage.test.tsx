@@ -175,3 +175,98 @@ describe("useColumnPreferences with no new options (existing callers)", () => {
     set.mockRestore();
   });
 });
+
+/**
+ * Grids whose columns come from the response (or differ by tab) pass a
+ * different list between renders. Nothing saved about a column may be lost
+ * while it is absent, and a column the save never saw takes its default.
+ */
+describe("useColumnPreferences with a column list that changes", () => {
+  it("keeps a hidden column hidden after it disappears and comes back", () => {
+    const { storage, data } = memoryStorage();
+    const { result, rerender } = renderHook(
+      ({ cols }) => useColumnPreferences(cols, { storageKey: "cols", storage }),
+      { initialProps: { cols: ORDER } },
+    );
+    act(() => result.current.setHidden(["email"]));
+
+    // A response without "email": it is out of the picker, but still saved.
+    rerender({ cols: ["amount", "status", "name"] });
+    expect(result.current.hidden).toEqual([]);
+    act(() => result.current.setHidden(["name"]));
+    expect(JSON.parse(data.get("cols")!).hidden).toEqual(["name", "email"]);
+
+    // "email" is back, and still hidden.
+    rerender({ cols: ORDER });
+    expect(result.current.hidden).toEqual(["name", "email"]);
+  });
+
+  it("hides a default-hidden column the save never saw", async () => {
+    const { storage } = memoryStorage({
+      cols: JSON.stringify({ order: ["amount", "status"], hidden: [] }),
+    });
+    const { result } = renderHook(() =>
+      useColumnPreferences(ORDER, {
+        storageKey: "cols",
+        storage,
+        defaultHidden: ["name"],
+      }),
+    );
+    await waitFor(() =>
+      expect(result.current.order).toEqual([
+        "amount",
+        "status",
+        "email",
+        "name",
+      ]),
+    );
+    // "email" is new and shown; "name" is new and hidden by default.
+    expect(result.current.hidden).toEqual(["name"]);
+  });
+
+  it("respects a default-hidden column the user chose to show", async () => {
+    const { storage } = memoryStorage({
+      cols: JSON.stringify({ order: ORDER, hidden: [] }),
+    });
+    const { result } = renderHook(() =>
+      useColumnPreferences(ORDER, {
+        storageKey: "cols",
+        storage,
+        defaultHidden: ["name"],
+      }),
+    );
+    await waitFor(() => expect(result.current.hidden).toEqual([]));
+  });
+
+  it("starts from the defaults when the storage key changes to an empty one", async () => {
+    const { storage } = memoryStorage({
+      a: JSON.stringify({ order: ORDER, hidden: ["email"] }),
+    });
+    const { result, rerender } = renderHook(
+      ({ k }) => useColumnPreferences(ORDER, { storageKey: k, storage }),
+      { initialProps: { k: "a" } },
+    );
+    await waitFor(() => expect(result.current.hidden).toEqual(["email"]));
+    rerender({ k: "b" });
+    await waitFor(() => expect(result.current.hidden).toEqual([]));
+  });
+
+  it("follows a changing list with no storage at all", () => {
+    const { result, rerender } = renderHook(
+      ({ cols }) => useColumnPreferences(cols),
+      { initialProps: { cols: ["amount", "status"] } },
+    );
+    act(() => result.current.setOrder(["status", "amount"]));
+    rerender({ cols: ["amount", "status", "email"] });
+    expect(result.current.order).toEqual(["status", "amount", "email"]);
+  });
+
+  it("keeps the same arrays between renders while nothing changes", () => {
+    const { result, rerender } = renderHook(() =>
+      useColumnPreferences(["amount", "status"]),
+    );
+    const first = result.current.order;
+    rerender();
+    expect(result.current.order).toBe(first);
+  });
+});
