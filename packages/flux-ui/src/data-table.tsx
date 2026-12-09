@@ -750,27 +750,57 @@ export function DataTable<T>({
     const el = scrollRef.current;
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
-    setEdge({
-      start: el.scrollLeft > 1,
-      // 1px of slack: sub-pixel widths mean scrollLeft rarely reaches `max`
-      // exactly, which would leave the end shadow stuck on at full scroll.
-      end: max > 1 && el.scrollLeft < max - 1,
-      // The visible height, for the edge shadows (see the strip before the table).
-      height: el.clientHeight,
-    });
+    const start = el.scrollLeft > 1;
+    // 1px of slack: sub-pixel widths mean scrollLeft rarely reaches `max`
+    // exactly, which would leave the end shadow stuck on at full scroll.
+    const end = max > 1 && el.scrollLeft < max - 1;
+    // The visible height, for the edge shadows (see the strip before the table).
+    const height = el.clientHeight;
+    /*
+      Keep the same object when nothing changed. This runs on every scroll
+      event and every resize the observer reports; a fresh object each time
+      re-rendered the whole table (every row and cell) dozens of times a
+      second while scrolling sideways, though the edges only flip twice.
+    */
+    setEdge((prev) =>
+      prev.start === start && prev.end === end && prev.height === height
+        ? prev
+        : { start, end, height }
+    );
   }, []);
 
   /**
    * Measured after layout rather than during render — it reads `scrollWidth`,
-   * which render cannot know. Re-run when the column or row count changes,
-   * since either changes whether the table overflows at all.
+   * which render cannot know.
+   *
+   * A ResizeObserver on the scroller and on its table, not a window `resize`
+   * listener: whether the table overflows changes with its container (a
+   * sidebar collapsing, a drawer opening, the page's own layout) and with its
+   * content (wider values on the next page, a column shown), and neither of
+   * those resizes the window. The observer covers window resizes too, and
+   * reports at most once a frame, after layout, so reading the widths here
+   * forces no extra layout.
+   *
+   * Re-run when the column or row count changes: the `<table>` element is
+   * replaced when the table empties or fills, and the new one must be observed.
    */
   useEffect(() => {
+    const el = scrollRef.current;
     const raf = requestAnimationFrame(syncEdges);
-    window.addEventListener("resize", syncEdges);
+    if (!el || typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncEdges);
+      return () => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener("resize", syncEdges);
+      };
+    }
+    const observer = new ResizeObserver(syncEdges);
+    observer.observe(el);
+    const table = el.querySelector("table");
+    if (table) observer.observe(table);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", syncEdges);
+      observer.disconnect();
     };
   }, [syncEdges, columns.length, paginated.length]);
 
