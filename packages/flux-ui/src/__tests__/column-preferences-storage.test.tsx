@@ -70,13 +70,15 @@ describe("useColumnPreferences storage and defaultHidden", () => {
         defaultHidden: ["name"],
       }),
     );
-    // Saved columns first, then the ones the save does not know, in declared order.
+    // The saved columns keep their order; each one the save does not know
+    // goes straight after its declared predecessor ("name" after "email",
+    // "status" after "amount").
     await waitFor(() =>
       expect(result.current.order).toEqual([
         "email",
+        "name",
         "amount",
         "status",
-        "name",
       ]),
     );
     expect(result.current.hidden).toEqual(["name"]);
@@ -143,7 +145,10 @@ describe("useColumnPreferences with no new options (existing callers)", () => {
   });
 
   it("treats a save with no hidden list as nothing hidden, as before", async () => {
-    localStorage.setItem("old-cols", JSON.stringify({ order: ["status"] }));
+    localStorage.setItem(
+      "old-cols",
+      JSON.stringify({ order: ["status", "amount"] }),
+    );
     const { result } = renderHook(() =>
       useColumnPreferences(ORDER, { storageKey: "old-cols" }),
     );
@@ -275,7 +280,60 @@ describe("useColumnPreferences with a column list that changes", () => {
     );
     act(() => result.current.setOrder(["status", "amount"]));
     rerender({ cols: ["amount", "status", "email"] });
-    expect(result.current.order).toEqual(["status", "amount", "email"]);
+    // "email" slots in after "status", its declared predecessor.
+    expect(result.current.order).toEqual(["status", "email", "amount"]);
+  });
+
+  it("puts a column the saved order lacks in its declared place, not at the end", async () => {
+    // A view that adds a column (an Order Id view, say) for someone who saved
+    // an order before: it lands after its declared predecessor ("email"
+    // after "status"), not at the end.
+    const { storage } = memoryStorage({
+      cols: JSON.stringify({ order: ["status", "amount", "name"], hidden: [] }),
+    });
+    const { result } = renderHook(() =>
+      useColumnPreferences(ORDER, { storageKey: "cols", storage }),
+    );
+    await waitFor(() =>
+      expect(result.current.order).toEqual([
+        "status",
+        "email",
+        "amount",
+        "name",
+      ]),
+    );
+    const withFirst = memoryStorage({
+      cols: JSON.stringify({ order: ["email", "name"], hidden: [] }),
+    });
+    const { result: r2 } = renderHook(() =>
+      useColumnPreferences(ORDER, {
+        storageKey: "cols",
+        storage: withFirst.storage,
+      }),
+    );
+    // "amount" has no declared predecessor, so it leads; "status" follows it.
+    await waitFor(() =>
+      expect(r2.current.order).toEqual(["amount", "status", "email", "name"]),
+    );
+  });
+
+  it("never draws the previous key's arrangement after a key switch", () => {
+    const { storage } = memoryStorage({
+      a: JSON.stringify({ order: ORDER, hidden: ["email"] }),
+    });
+    const seen: string[][] = [];
+    const { rerender } = renderHook(
+      ({ k }) => {
+        const prefs = useColumnPreferences(ORDER, { storageKey: k, storage });
+        seen.push(prefs.hidden);
+        return prefs;
+      },
+      { initialProps: { k: "a" } },
+    );
+    seen.length = 0;
+    rerender({ k: "b" });
+    // Every render under "b" (nothing saved there) shows the defaults.
+    expect(seen.every((h) => h.length === 0)).toBe(true);
   });
 
   it("keeps the same arrays between renders while nothing changes", () => {

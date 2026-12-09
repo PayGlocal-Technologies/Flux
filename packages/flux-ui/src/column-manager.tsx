@@ -543,6 +543,31 @@ interface SavedPreferences {
 
 const NOTHING_SAVED: SavedPreferences = { order: null, hidden: null };
 
+/**
+ * The saved keys that still exist, in their saved order, with every current
+ * key the save does not hold slotted into its declared place: straight after
+ * its nearest declared predecessor that is already placed, or first when none
+ * is. Appending instead would send a column to the end the first time it
+ * appears for someone with a saved order.
+ */
+function mergeIntoDeclared(savedOrder: string[], declared: string[]): string[] {
+  const known = new Set(declared);
+  const result = savedOrder.filter((k) => known.has(k));
+  declared.forEach((key, i) => {
+    if (result.includes(key)) return;
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const idx = result.indexOf(declared[j]!);
+      if (idx !== -1) {
+        at = idx + 1;
+        break;
+      }
+    }
+    result.splice(at, 0, key);
+  });
+  return result;
+}
+
 /** Anything unreadable or misshapen reads as nothing saved. */
 function readSaved(
   storage: ColumnPreferenceStorage,
@@ -577,7 +602,7 @@ function readSaved(
  *   but kept in storage, so a column that comes and goes between responses
  *   keeps its place and its visibility.
  * - A current key the save never mentions takes its default: hidden when it
- *   is in `defaultHidden`, otherwise shown, after the saved columns. A save
+ *   is in `defaultHidden`, otherwise shown, in its declared place. A save
  *   with a hidden list but no order names every column it hides, so nothing
  *   in it is undecided.
  */
@@ -592,7 +617,13 @@ export function useColumnPreferences(
   const defaultKey = defaultOrder.join("|");
   const defaultHiddenKey = defaultHidden.join("|");
 
-  const [saved, setSaved] = useState<SavedPreferences>(NOTHING_SAVED);
+  // Tagged with the key it was read for, so a grid switching keys (one per
+  // tab, say) never draws the previous key's arrangement while the new one loads.
+  const [loaded, setLoaded] = useState<{
+    key: string | undefined;
+    saved: SavedPreferences;
+  }>({ key: storageKey, saved: NOTHING_SAVED });
+  const saved = loaded.key === storageKey ? loaded.saved : NOTHING_SAVED;
 
   /**
    * Read in an effect rather than a lazy initialiser: this package renders on
@@ -601,7 +632,7 @@ export function useColumnPreferences(
    */
   useEffect(() => {
     if (!storageKey) return;
-    setSaved(readSaved(storage, storageKey));
+    setLoaded({ key: storageKey, saved: readSaved(storage, storageKey) });
     // `storage` is left out: an adapter built inline is new every render, and
     // swapping stores under a mounted grid is not a use case.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -616,12 +647,7 @@ export function useColumnPreferences(
     const known = new Set(defaultOrder);
     const savedOrder = saved.order ?? [];
     const order = saved.order
-      ? [
-          // Keep the saved arrangement for columns that still exist, then
-          // append anything new in its declared position at the end.
-          ...savedOrder.filter((k) => known.has(k)),
-          ...defaultOrder.filter((k) => !savedOrder.includes(k)),
-        ]
+      ? mergeIntoDeclared(savedOrder, defaultOrder)
       : defaultOrder;
     if (!saved.hidden) {
       // Nothing decided about visibility (no save, or one holding only an order).
@@ -655,7 +681,7 @@ export function useColumnPreferences(
         order: [...next.order, ...keep(saved.order)],
         hidden: [...next.hidden, ...keep(saved.hidden)],
       };
-      setSaved(written);
+      setLoaded({ key: storageKey, saved: written });
       if (!storageKey) return;
       try {
         storage.setItem(storageKey, JSON.stringify(written));
@@ -675,7 +701,7 @@ export function useColumnPreferences(
     [persist, prefs.order],
   );
   const reset = useCallback(() => {
-    setSaved(NOTHING_SAVED);
+    setLoaded({ key: storageKey, saved: NOTHING_SAVED });
     if (!storageKey) return;
     try {
       storage.removeItem(storageKey);

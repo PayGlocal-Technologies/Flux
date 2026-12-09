@@ -6279,6 +6279,23 @@ var browserStorage = {
 };
 var NO_HIDDEN = [];
 var NOTHING_SAVED = { order: null, hidden: null };
+function mergeIntoDeclared(savedOrder, declared) {
+  const known = new Set(declared);
+  const result = savedOrder.filter((k) => known.has(k));
+  declared.forEach((key, i) => {
+    if (result.includes(key)) return;
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const idx = result.indexOf(declared[j]);
+      if (idx !== -1) {
+        at = idx + 1;
+        break;
+      }
+    }
+    result.splice(at, 0, key);
+  });
+  return result;
+}
 function readSaved(storage, storageKey) {
   try {
     const raw = storage.getItem(storageKey);
@@ -6299,20 +6316,16 @@ function useColumnPreferences(defaultOrder, {
 } = {}) {
   const defaultKey = defaultOrder.join("|");
   const defaultHiddenKey = defaultHidden.join("|");
-  const [saved, setSaved] = (0, import_react15.useState)(NOTHING_SAVED);
+  const [loaded, setLoaded] = (0, import_react15.useState)({ key: storageKey, saved: NOTHING_SAVED });
+  const saved = loaded.key === storageKey ? loaded.saved : NOTHING_SAVED;
   (0, import_react15.useEffect)(() => {
     if (!storageKey) return;
-    setSaved(readSaved(storage, storageKey));
+    setLoaded({ key: storageKey, saved: readSaved(storage, storageKey) });
   }, [storageKey]);
   const prefs = (0, import_react15.useMemo)(() => {
     const known = new Set(defaultOrder);
     const savedOrder = saved.order ?? [];
-    const order = saved.order ? [
-      // Keep the saved arrangement for columns that still exist, then
-      // append anything new in its declared position at the end.
-      ...savedOrder.filter((k) => known.has(k)),
-      ...defaultOrder.filter((k) => !savedOrder.includes(k))
-    ] : defaultOrder;
+    const order = saved.order ? mergeIntoDeclared(savedOrder, defaultOrder) : defaultOrder;
     if (!saved.hidden) {
       return { order, hidden: defaultHidden.filter((k) => known.has(k)) };
     }
@@ -6337,7 +6350,7 @@ function useColumnPreferences(defaultOrder, {
         order: [...next.order, ...keep(saved.order)],
         hidden: [...next.hidden, ...keep(saved.hidden)]
       };
-      setSaved(written);
+      setLoaded({ key: storageKey, saved: written });
       if (!storageKey) return;
       try {
         storage.setItem(storageKey, JSON.stringify(written));
@@ -6355,7 +6368,7 @@ function useColumnPreferences(defaultOrder, {
     [persist, prefs.order]
   );
   const reset = (0, import_react15.useCallback)(() => {
-    setSaved(NOTHING_SAVED);
+    setLoaded({ key: storageKey, saved: NOTHING_SAVED });
     if (!storageKey) return;
     try {
       storage.removeItem(storageKey);
