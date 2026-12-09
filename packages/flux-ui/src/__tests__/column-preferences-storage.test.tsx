@@ -224,6 +224,23 @@ describe("useColumnPreferences with a column list that changes", () => {
     expect(result.current.hidden).toEqual(["name"]);
   });
 
+  it("treats a hidden list saved without an order as complete", async () => {
+    // Apps that kept order and visibility apart saved `order: null` until a
+    // drag; an emptied hidden list there means "show the default-hidden one".
+    const { storage } = memoryStorage({
+      cols: JSON.stringify({ order: null, hidden: [] }),
+    });
+    const { result } = renderHook(() =>
+      useColumnPreferences(ORDER, {
+        storageKey: "cols",
+        storage,
+        defaultHidden: ["name"],
+      }),
+    );
+    await waitFor(() => expect(result.current.order).toEqual(ORDER));
+    expect(result.current.hidden).toEqual([]);
+  });
+
   it("respects a default-hidden column the user chose to show", async () => {
     const { storage } = memoryStorage({
       cols: JSON.stringify({ order: ORDER, hidden: [] }),

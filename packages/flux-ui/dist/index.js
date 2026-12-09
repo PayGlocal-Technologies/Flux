@@ -6031,8 +6031,9 @@ function useColumnPreferences(defaultOrder, {
     if (!saved.hidden) {
       return { order, hidden: defaultHidden.filter((k) => known.has(k)) };
     }
-    const decided = /* @__PURE__ */ new Set([...savedOrder, ...saved.hidden]);
     const savedHidden = saved.hidden.filter((k) => known.has(k));
+    if (!saved.order) return { order, hidden: savedHidden };
+    const decided = /* @__PURE__ */ new Set([...savedOrder, ...saved.hidden]);
     return {
       order,
       hidden: [
