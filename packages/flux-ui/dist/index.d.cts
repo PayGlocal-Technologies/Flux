@@ -1982,7 +1982,7 @@ interface UseColumnPreferencesResult extends ColumnPreferences {
  *   but kept in storage, so a column that comes and goes between responses
  *   keeps its place and its visibility.
  * - A current key the save never mentions takes its default: hidden when it
- *   is in `defaultHidden`, otherwise shown, after the saved columns. A save
+ *   is in `defaultHidden`, otherwise shown, in its declared place. A save
  *   with a hidden list but no order names every column it hides, so nothing
  *   in it is undecided.
  */
