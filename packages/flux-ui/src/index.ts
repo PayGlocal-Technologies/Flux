@@ -273,6 +273,7 @@ export type {
   ColumnManagerProps,
   ColumnPreferences,
   ManagedColumn,
+  ColumnPreferenceStorage,
   UseColumnPreferencesOptions,
   UseColumnPreferencesResult,
 } from "./column-manager";

@@ -5744,7 +5744,14 @@ function SortableColumnRow({
   pinned,
   pinnedReason
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging
+  } = useSortable({
     id,
     // Both halves matter. `draggable` is the request — a fixed column cannot be
     // picked up. `droppable` is what makes it actually stay put: without it the
@@ -5807,15 +5814,22 @@ function SortableColumnRow({
            * well as hover.
            */
           /* @__PURE__ */ jsx60(TooltipProvider, { delayDuration: 150, children: /* @__PURE__ */ jsxs38(Tooltip, { children: [
-            /* @__PURE__ */ jsx60(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ jsx60("span", { tabIndex: 0, className: "shrink-0 cursor-not-allowed rounded-sm", children: /* @__PURE__ */ jsx60(
-              Checkbox,
+            /* @__PURE__ */ jsx60(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ jsx60(
+              "span",
               {
-                checked: true,
-                disabled: true,
-                "aria-label": `${label} column is always shown`,
-                className: "pointer-events-none border-border opacity-100 data-[state=checked]:border-border data-[state=checked]:bg-muted-foreground/40 data-[state=checked]:text-foreground/70"
+                tabIndex: 0,
+                className: "shrink-0 cursor-not-allowed rounded-sm",
+                children: /* @__PURE__ */ jsx60(
+                  Checkbox,
+                  {
+                    checked: true,
+                    disabled: true,
+                    "aria-label": `${label} column is always shown`,
+                    className: "pointer-events-none border-border opacity-100 data-[state=checked]:border-border data-[state=checked]:bg-muted-foreground/40 data-[state=checked]:text-foreground/70"
+                  }
+                )
               }
-            ) }) }),
+            ) }),
             /* @__PURE__ */ jsx60(TooltipContent, { className: "max-w-[15rem]", children: visibility.lockedReason })
           ] }) })
         ) : /* @__PURE__ */ jsx60(
@@ -5850,7 +5864,10 @@ function ColumnManager({
   const canToggleVisibility = !!hiddenKeys && !!onHiddenKeysChange;
   const hidden = useMemo8(() => hiddenKeys ?? [], [hiddenKeys]);
   const immovable = pinnedKeys;
-  const byKey = useMemo8(() => new Map(columns.map((c) => [c.key, c])), [columns]);
+  const byKey = useMemo8(
+    () => new Map(columns.map((c) => [c.key, c])),
+    [columns]
+  );
   const ordered = useMemo8(
     () => order.map((k) => byKey.get(k)).filter((c) => !!c),
     [order, byKey]
@@ -5864,7 +5881,9 @@ function ColumnManager({
   };
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates
+    })
   );
   const movableKeys = useMemo8(
     () => order.filter((k) => !immovable.includes(k)),
@@ -5878,7 +5897,9 @@ function ColumnManager({
     if (from === -1 || to === -1) return;
     const moved = arrayMove(movableKeys, from, to);
     let next = 0;
-    onOrderChange(order.map((key) => immovable.includes(key) ? key : moved[next++]));
+    onOrderChange(
+      order.map((key) => immovable.includes(key) ? key : moved[next++])
+    );
   };
   return /* @__PURE__ */ jsxs38(Popover, { children: [
     /* @__PURE__ */ jsx60(PopoverTrigger, { asChild: true, children: /* @__PURE__ */ jsx60(
@@ -5906,24 +5927,39 @@ function ColumnManager({
         className: "flex max-h-[var(--radix-popover-content-available-height)] w-56 flex-col overflow-hidden p-2",
         children: [
           /* @__PURE__ */ jsx60("p", { className: "shrink-0 px-2 pb-1.5 text-[11px] font-medium text-muted-foreground", children: canToggleVisibility ? "Drag to reorder \xB7 tick to show" : "Drag to reorder" }),
-          /* @__PURE__ */ jsx60(DndContext, { sensors, collisionDetection: closestCenter, onDragEnd, children: /* @__PURE__ */ jsx60(SortableContext, { items: movableKeys, strategy: verticalListSortingStrategy, children: /* @__PURE__ */ jsx60("div", { className: "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto", children: ordered.map((col) => /* @__PURE__ */ jsx60(
-            SortableColumnRow,
+          /* @__PURE__ */ jsx60(
+            DndContext,
             {
-              id: col.key,
-              label: col.label,
-              pinned: immovable.includes(col.key),
-              pinnedReason,
-              visibility: canToggleVisibility ? {
-                checked: !hidden.includes(col.key),
-                // A fixed column keeps a box rather than having none,
-                // so the list reads as one set of columns with some
-                // locked, not two lists.
-                lockedReason: fixedKeys.includes(col.key) ? fixedReason : void 0,
-                onToggle: () => toggleVisibility(col.key)
-              } : void 0
-            },
-            col.key
-          )) }) }) }),
+              sensors,
+              collisionDetection: closestCenter,
+              onDragEnd,
+              children: /* @__PURE__ */ jsx60(
+                SortableContext,
+                {
+                  items: movableKeys,
+                  strategy: verticalListSortingStrategy,
+                  children: /* @__PURE__ */ jsx60("div", { className: "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto", children: ordered.map((col) => /* @__PURE__ */ jsx60(
+                    SortableColumnRow,
+                    {
+                      id: col.key,
+                      label: col.label,
+                      pinned: immovable.includes(col.key),
+                      pinnedReason,
+                      visibility: canToggleVisibility ? {
+                        checked: !hidden.includes(col.key),
+                        // A fixed column keeps a box rather than having none,
+                        // so the list reads as one set of columns with some
+                        // locked, not two lists.
+                        lockedReason: fixedKeys.includes(col.key) ? fixedReason : void 0,
+                        onToggle: () => toggleVisibility(col.key)
+                      } : void 0
+                    },
+                    col.key
+                  )) })
+                }
+              )
+            }
+          ),
           /* @__PURE__ */ jsx60(Separator, { className: "my-2 shrink-0" }),
           isCustomised ? /* @__PURE__ */ jsx60(
             Button,
@@ -5947,17 +5983,34 @@ function ColumnManager({
     )
   ] });
 }
-function useColumnPreferences(defaultOrder, { storageKey } = {}) {
+var browserStorage = {
+  getItem: (key) => typeof window === "undefined" ? null : window.localStorage.getItem(key),
+  setItem: (key, value) => {
+    if (typeof window !== "undefined") window.localStorage.setItem(key, value);
+  },
+  removeItem: (key) => {
+    if (typeof window !== "undefined") window.localStorage.removeItem(key);
+  }
+};
+var NO_HIDDEN = [];
+function useColumnPreferences(defaultOrder, {
+  storageKey,
+  storage = browserStorage,
+  defaultHidden = NO_HIDDEN
+} = {}) {
   const defaultKey = defaultOrder.join("|");
-  const [prefs, setPrefs] = useState15({ order: defaultOrder, hidden: [] });
+  const defaultHiddenKey = defaultHidden.join("|");
+  const [prefs, setPrefs] = useState15({
+    order: defaultOrder,
+    hidden: defaultHidden
+  });
   useEffect8(() => {
-    if (!storageKey || typeof window === "undefined") return;
+    if (!storageKey) return;
     try {
-      const raw = window.localStorage.getItem(storageKey);
+      const raw = storage.getItem(storageKey);
       if (!raw) return;
       const saved = JSON.parse(raw);
       const savedOrder = Array.isArray(saved.order) ? saved.order : [];
-      const savedHidden = Array.isArray(saved.hidden) ? saved.hidden : [];
       const known = new Set(defaultOrder);
       setPrefs({
         // Keep the saved arrangement for columns that still exist, then append
@@ -5966,21 +6019,22 @@ function useColumnPreferences(defaultOrder, { storageKey } = {}) {
           ...savedOrder.filter((k) => known.has(k)),
           ...defaultOrder.filter((k) => !savedOrder.includes(k))
         ],
-        hidden: savedHidden.filter((k) => known.has(k))
+        // A save with no hidden list (only a drag so far) keeps the default.
+        hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((k) => known.has(k)) : defaultHidden
       });
     } catch {
     }
-  }, [storageKey, defaultKey]);
+  }, [storageKey, defaultKey, defaultHiddenKey]);
   const persist = useCallback3(
     (next) => {
       setPrefs(next);
-      if (!storageKey || typeof window === "undefined") return;
+      if (!storageKey) return;
       try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
+        storage.setItem(storageKey, JSON.stringify(next));
       } catch {
       }
     },
-    [storageKey]
+    [storageKey, storage]
   );
   const setOrder = useCallback3(
     (order) => persist({ order, hidden: prefs.hidden }),
@@ -5991,13 +6045,13 @@ function useColumnPreferences(defaultOrder, { storageKey } = {}) {
     [persist, prefs.order]
   );
   const reset = useCallback3(() => {
-    setPrefs({ order: defaultOrder, hidden: [] });
-    if (!storageKey || typeof window === "undefined") return;
+    setPrefs({ order: defaultOrder, hidden: defaultHidden });
+    if (!storageKey) return;
     try {
-      window.localStorage.removeItem(storageKey);
+      storage.removeItem(storageKey);
     } catch {
     }
-  }, [storageKey, defaultKey]);
+  }, [storageKey, storage, defaultKey, defaultHiddenKey]);
   return {
     order: prefs.order,
     hidden: prefs.hidden,
