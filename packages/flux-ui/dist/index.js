@@ -2570,10 +2570,10 @@ PaginationEllipsis.displayName = "PaginationEllipsis";
 // src/link.tsx
 import * as React22 from "react";
 
-// ../../../Flux/node_modules/@radix-ui/react-slot/dist/index.mjs
+// ../../node_modules/@radix-ui/react-slot/dist/index.mjs
 import * as React21 from "react";
 
-// ../../../Flux/node_modules/@radix-ui/react-compose-refs/dist/index.mjs
+// ../../node_modules/@radix-ui/react-compose-refs/dist/index.mjs
 import * as React20 from "react";
 function setRef(ref, value) {
   if (typeof ref === "function") {
@@ -2610,7 +2610,7 @@ function useComposedRefs(...refs) {
   return React20.useCallback(composeRefs(...refs), refs);
 }
 
-// ../../../Flux/node_modules/@radix-ui/react-slot/dist/index.mjs
+// ../../node_modules/@radix-ui/react-slot/dist/index.mjs
 // @__NO_SIDE_EFFECTS__
 function createSlot(ownerName) {
   const Slot2 = React21.forwardRef((props, forwardedRef) => {
