@@ -1971,10 +1971,20 @@ interface UseColumnPreferencesResult extends ColumnPreferences {
 /**
  * Owns a grid's column arrangement, optionally persisted.
  *
- * `defaultOrder` is the source of truth for which columns exist: a stored order
- * is reconciled against it on every read, so a column added in a release shows
- * up for someone who saved an arrangement before it existed, and a removed one
- * disappears instead of leaving a hole.
+ * `defaultOrder` is the source of truth for which columns exist *now*. The
+ * saved arrangement is reconciled against it on every render, so a column
+ * added in a release shows up for someone who saved before it existed, a
+ * removed one disappears instead of leaving a hole, and a grid whose columns
+ * change at runtime (they come from the response, or differ by tab) can pass
+ * a different list without losing anything:
+ *
+ * - A saved key the current list lacks is left out of `order` and `hidden`
+ *   but kept in storage, so a column that comes and goes between responses
+ *   keeps its place and its visibility.
+ * - A current key the save never mentions takes its default: hidden when it
+ *   is in `defaultHidden`, otherwise shown, in its declared place. A save
+ *   with a hidden list but no order names every column it hides, so nothing
+ *   in it is undecided.
  */
 declare function useColumnPreferences(defaultOrder: string[], { storageKey, storage, defaultHidden, }?: UseColumnPreferencesOptions): UseColumnPreferencesResult;
 /**
