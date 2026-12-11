@@ -9052,14 +9052,24 @@ var IconButton = (0, import_react19.forwardRef)(
       }
     );
     const label = tooltip ?? ariaLabel;
+    const skipUnlessFocusVisible = (event) => {
+      if (!isFocusVisible(event.currentTarget)) event.preventDefault();
+    };
     if (label === false || label === "" || label == null) return button;
     return /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(TooltipProvider, { delayDuration: 200, children: /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(Tooltip, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(TooltipTrigger, { asChild: true, children: button }),
+      /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(TooltipTrigger, { asChild: true, onFocus: skipUnlessFocusVisible, children: button }),
       /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(TooltipContent, { children: label })
     ] }) });
   }
 );
 IconButton.displayName = "IconButton";
+function isFocusVisible(element) {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
 
 // src/time-picker.tsx
 var React51 = __toESM(require("react"), 1);

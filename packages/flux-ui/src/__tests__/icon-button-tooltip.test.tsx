@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from "vitest";
+import { describe, expect, it, beforeAll, vi } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { IconButton } from "../icon-button";
 
@@ -27,7 +27,19 @@ beforeAll(() => {
   }
 });
 
+/** What the browser answers for :focus-visible on this button: true after
+ *  Tab, false for focus moved by code after a pointer click. Set per test, as
+ *  jsdom's own answer depends on the events earlier tests fired. */
+const reportFocusVisible = (button: HTMLElement, visible: boolean) =>
+  vi
+    .spyOn(button, "matches")
+    .mockImplementation((selector: string) =>
+      selector === ":focus-visible" ? visible : Element.prototype.matches.call(button, selector)
+    );
+
+/** Keyboard focus. */
 const open = (button: HTMLElement) => {
+  reportFocusVisible(button, true);
   fireEvent.pointerEnter(button);
   fireEvent.focus(button);
 };
@@ -65,5 +77,23 @@ describe("IconButton tooltip", () => {
     await new Promise((r) => setTimeout(r, 300));
     expect(screen.queryByRole("tooltip")).toBeNull();
     expect(button.getAttribute("title")).toBeNull();
+  });
+
+  it("shows none for focus moved by code, as a Drawer does to its Close on open", async () => {
+    render(<IconButton aria-label="Close">X</IconButton>);
+    const button = screen.getByRole("button", { name: "Close" });
+    reportFocusVisible(button, false);
+    button.focus();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("still shows on hover after focus moved by code", async () => {
+    render(<IconButton aria-label="Close">X</IconButton>);
+    const button = screen.getByRole("button", { name: "Close" });
+    reportFocusVisible(button, false);
+    button.focus();
+    fireEvent.pointerMove(button, { pointerType: "mouse" });
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Close"));
   });
 });

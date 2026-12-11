@@ -2473,7 +2473,9 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
      * The hover and focus tooltip, a flux `Tooltip`. Defaults to the
      * `aria-label`; pass richer content here, or `false` for none (a button whose
      * meaning is already on screen). A disabled button fires no pointer events,
-     * so it shows none either.
+     * so it shows none either. Shown on hover and on keyboard focus, not on focus
+     * moved there by code: a Drawer or Dialog focuses its first button (usually
+     * Close) as it opens, which otherwise popped "Close" up on every open.
      */
     tooltip?: ReactNode | false;
 }

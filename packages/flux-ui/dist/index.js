@@ -8787,14 +8787,24 @@ var IconButton = forwardRef52(
       }
     );
     const label = tooltip ?? ariaLabel;
+    const skipUnlessFocusVisible = (event) => {
+      if (!isFocusVisible(event.currentTarget)) event.preventDefault();
+    };
     if (label === false || label === "" || label == null) return button;
     return /* @__PURE__ */ jsx76(TooltipProvider, { delayDuration: 200, children: /* @__PURE__ */ jsxs50(Tooltip, { children: [
-      /* @__PURE__ */ jsx76(TooltipTrigger, { asChild: true, children: button }),
+      /* @__PURE__ */ jsx76(TooltipTrigger, { asChild: true, onFocus: skipUnlessFocusVisible, children: button }),
       /* @__PURE__ */ jsx76(TooltipContent, { children: label })
     ] }) });
   }
 );
 IconButton.displayName = "IconButton";
+function isFocusVisible(element) {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
 
 // src/time-picker.tsx
 import * as React51 from "react";

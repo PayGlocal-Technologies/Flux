@@ -4,7 +4,7 @@ import { cn } from "./utils";
 import { elevation } from "./elevation";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 import { Loader2 } from "lucide-react";
-import { type ButtonHTMLAttributes, type ReactNode, forwardRef } from "react";
+import { type ButtonHTMLAttributes, type FocusEvent, type ReactNode, forwardRef } from "react";
 
 export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   "aria-label": string;
@@ -16,7 +16,9 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
    * The hover and focus tooltip, a flux `Tooltip`. Defaults to the
    * `aria-label`; pass richer content here, or `false` for none (a button whose
    * meaning is already on screen). A disabled button fires no pointer events,
-   * so it shows none either.
+   * so it shows none either. Shown on hover and on keyboard focus, not on focus
+   * moved there by code: a Drawer or Dialog focuses its first button (usually
+   * Close) as it opens, which otherwise popped "Close" up on every open.
    */
   tooltip?: ReactNode | false;
 }
@@ -98,12 +100,20 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       </button>
     );
     const label = tooltip ?? ariaLabel;
+    // Radix opens a tooltip on any focus; a prevented event skips its handler.
+    // :focus-visible is the browser's own answer to "should focus show here":
+    // true after Tab, false for focus moved by code after a pointer click.
+    const skipUnlessFocusVisible = (event: FocusEvent<HTMLButtonElement>) => {
+      if (!isFocusVisible(event.currentTarget)) event.preventDefault();
+    };
     if (label === false || label === "" || label == null) return button;
     // Own provider, as CopyableCell does, so it works in an app that mounts none.
     return (
       <TooltipProvider delayDuration={200}>
         <Tooltip>
-          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          <TooltipTrigger asChild onFocus={skipUnlessFocusVisible}>
+            {button}
+          </TooltipTrigger>
           <TooltipContent>{label}</TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -111,3 +121,13 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
   }
 );
 IconButton.displayName = "IconButton";
+
+/** True when the browser would draw a focus ring here; true as well where
+ *  `:focus-visible` is unsupported, keeping the old show-on-focus behaviour. */
+function isFocusVisible(element: HTMLElement): boolean {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
