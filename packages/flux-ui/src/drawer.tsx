@@ -43,14 +43,22 @@ const sideClasses: Record<DrawerSide, string> = {
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
+>(({ className, children, onOpenAutoFocus, ...props }, ref) => {
   const { side } = React.useContext(DrawerContext);
   return (
     <DialogPrimitive.Portal>
       <DrawerOverlay />
       <DialogPrimitive.Content
         ref={ref}
-        className={cn(elevation.drawer, "fixed z-50 flex flex-col bg-card border-border transition-all duration-pg-normal ease-pg-standard data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200", sideClasses[side], className)}
+        className={cn(elevation.drawer, "fixed z-50 flex flex-col bg-card border-border transition-all duration-pg-normal ease-pg-standard data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200", sideClasses[side], "outline-none", className)}
+        // Radix focuses the first button on open (usually Close), so the first
+        // Tab skipped it. Focus the panel instead, unless the caller handled it.
+        onOpenAutoFocus={(event) => {
+          onOpenAutoFocus?.(event);
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
         {...props}
       >
         {children}

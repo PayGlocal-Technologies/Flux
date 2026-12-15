@@ -3545,7 +3545,7 @@ var sideClasses = {
   top: "inset-x-0 top-0 w-full border-b rounded-b-2xl data-[state=open]:slide-in-from-top data-[state=closed]:slide-out-to-top",
   bottom: "inset-x-0 bottom-0 w-full border-t rounded-t-2xl max-h-[85vh] data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom"
 };
-var DrawerContent = React27.forwardRef(({ className, children, ...props }, ref) => {
+var DrawerContent = React27.forwardRef(({ className, children, onOpenAutoFocus, ...props }, ref) => {
   const { side } = React27.useContext(DrawerContext);
   return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(DialogPrimitive2.Portal, { children: [
     /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(DrawerOverlay, {}),
@@ -3553,7 +3553,13 @@ var DrawerContent = React27.forwardRef(({ className, children, ...props }, ref) 
       DialogPrimitive2.Content,
       {
         ref,
-        className: cn(elevation.drawer, "fixed z-50 flex flex-col bg-card border-border transition-all duration-pg-normal ease-pg-standard data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200", sideClasses[side], className),
+        className: cn(elevation.drawer, "fixed z-50 flex flex-col bg-card border-border transition-all duration-pg-normal ease-pg-standard data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200", sideClasses[side], "outline-none", className),
+        onOpenAutoFocus: (event) => {
+          onOpenAutoFocus?.(event);
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          event.currentTarget.focus();
+        },
         ...props,
         children: [
           children,
