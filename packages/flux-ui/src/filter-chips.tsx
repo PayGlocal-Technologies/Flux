@@ -2231,20 +2231,33 @@ export function FilterToolbar({
   return (
     // `items-start` keeps the actions level with the FIRST line once the chips
     // wrap onto a second.
+    //
+    // Below sm the left group dissolves (`contents`) so search, actions and
+    // chips are siblings in one wrapping row, ordered: the search fills the
+    // first line with the actions (a kebab, typically) at its right, and the
+    // chips take the lines below. Actions too wide to share the line with a
+    // usable search wrap under it on their own, rather than squeezing it.
     <div className={cn("flex items-start gap-2 max-sm:flex-wrap", className)}>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full">
-        {search ? <div className="contents max-sm:block max-sm:w-full max-sm:[&>*]:w-full">{search}</div> : null}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:contents">
+        {search ? (
+          <div className="contents max-sm:order-1 max-sm:block max-sm:min-w-40 max-sm:flex-1 max-sm:[&>*]:w-full">
+            {search}
+          </div>
+        ) : null}
         {/* `contents` so the group adds no box of its own: the chips become
-            direct children of the wrapping flex and can break between lines. */}
+            direct children of the wrapping flex and can break between lines.
+            Below sm the group is a full-width wrapping row of its own. */}
         {chips ? (
-          <FilterChipGroup className="contents">{chips}</FilterChipGroup>
+          <FilterChipGroup className="contents max-sm:order-3 max-sm:flex max-sm:basis-full max-sm:flex-wrap max-sm:items-center max-sm:gap-2">
+            {chips}
+          </FilterChipGroup>
         ) : null}
       </div>
       {actions ? (
-        // Below sm the actions take their own full-width line, so they wrap
-        // inside it; shrink-0 alone kept the line as wide as all its buttons,
-        // and three wide ones ran off a phone.
-        <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-2 max-sm:basis-full">
+        // The actions wrap inside their own box; shrink-0 alone kept the line
+        // as wide as all its buttons, and three wide ones ran off a phone.
+        // `ml-auto` keeps them at the right when there is no search beside them.
+        <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-2 max-sm:order-2 max-sm:ml-auto max-sm:max-w-full">
           {actions}
         </div>
       ) : null}
