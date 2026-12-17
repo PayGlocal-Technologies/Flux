@@ -1398,13 +1398,26 @@ SingleSelect.displayName = "SingleSelect";
 // src/textarea.tsx
 var React8 = __toESM(require("react"), 1);
 var import_jsx_runtime11 = require("react/jsx-runtime");
+var BLOCK_CHROME = "1.5rem + 2px";
+var rowsHeight = (rows) => `calc(${rows} * 1lh + ${BLOCK_CHROME})`;
+function autoResizeStyle(autoResize, minRows, maxRows) {
+  if (!autoResize) return void 0;
+  return {
+    // Not in every React CSSProperties version yet, hence the cast.
+    ...{ fieldSizing: "content" },
+    minHeight: rowsHeight(minRows),
+    ...maxRows === void 0 ? {} : { maxHeight: rowsHeight(maxRows) }
+  };
+}
 var Textarea = React8.forwardRef(
-  ({ className, ...props }, ref) => {
+  ({ className, style, autoResize = false, minRows = 3, maxRows, ...props }, ref) => {
     return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
       "textarea",
       {
         className: cn(
-          "flex min-h-[5.5rem] w-full rounded-lg border border-border bg-card px-4 py-3 text-[15px] leading-relaxed transition-colors",
+          "flex w-full rounded-lg border border-border bg-card px-4 py-3 text-[15px] leading-relaxed transition-colors",
+          // The fixed floor would fight minRows; a dragged height would fight the content.
+          autoResize ? "resize-none" : "min-h-[5.5rem]",
           elevation.field,
           "placeholder:text-muted-foreground",
           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
@@ -1412,6 +1425,7 @@ var Textarea = React8.forwardRef(
           "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
           className
         ),
+        style: autoResize ? { ...autoResizeStyle(true, minRows, maxRows), ...style } : style,
         ref,
         ...props
       }

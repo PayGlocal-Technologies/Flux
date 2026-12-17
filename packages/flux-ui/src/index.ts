@@ -26,7 +26,7 @@ export type { SingleSelectProps, SingleSelectOption } from "./single-select";
 export { defaultOptionFilter } from "./option-filter";
 export { isScrollLocked, ScrollLockTakeover } from "./scroll-lock";
 export type { OptionFilter, FilterableOption } from "./option-filter";
-export { Textarea } from "./textarea";
+export { Textarea, type TextareaProps } from "./textarea";
 export { Label } from "./label";
 export { Checkbox } from "./checkbox";
 export type { CheckboxProps } from "./checkbox";
