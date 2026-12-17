@@ -400,6 +400,17 @@ export {
   ToolbarButton,
 } from "./filter-chips";
 
+// A table toolbar's actions: buttons from lg up, one kebab menu below.
+export {
+  ToolbarActions,
+  type ToolbarAction,
+  type ToolbarMenuItem,
+  type ToolbarActionsProps,
+  PageHeaderActions,
+  type HeaderAction,
+  type PageHeaderActionsProps,
+} from "./toolbar-actions";
+
 // The calendar-based date chip, for a filter people reach for by looking
 // rather than by typing two dates.
 export { CalendarDateFilterChip } from "./calendar-date-chip";
