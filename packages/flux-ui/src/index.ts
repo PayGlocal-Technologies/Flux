@@ -406,6 +406,9 @@ export {
   type ToolbarAction,
   type ToolbarMenuItem,
   type ToolbarActionsProps,
+  PageHeaderActions,
+  type HeaderAction,
+  type PageHeaderActionsProps,
 } from "./toolbar-actions";
 
 // The calendar-based date chip, for a filter people reach for by looking

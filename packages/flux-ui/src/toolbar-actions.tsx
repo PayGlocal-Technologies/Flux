@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { ChevronDown, MoreVertical } from "lucide-react";
 import { ToolbarButton } from "./filter-chips";
+import { Button, type ButtonProps } from "./button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -195,6 +196,104 @@ export function ToolbarActions({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+    </div>
+  );
+}
+
+/** One page-header action: a {@link ToolbarAction} with a button style. */
+export interface HeaderAction extends ToolbarAction {
+  /** Default "outline"; the page's main action is usually "primary". */
+  variant?: ButtonProps["variant"];
+  /** Stays a button below sm instead of moving into the kebab. Use for the page's main action. */
+  primary?: boolean;
+}
+
+export interface PageHeaderActionsProps {
+  actions: HeaderAction[];
+  /** Accessible name of the kebab. Default "More actions". */
+  menuLabel?: string;
+  className?: string;
+}
+
+function HeaderButton({ action }: { action: HeaderAction }) {
+  return (
+    <Button
+      type="button"
+      variant={action.variant ?? "outline"}
+      leftIcon={action.icon}
+      onClick={action.onClick}
+      disabled={action.disabled}
+      isLoading={action.isLoading}
+    >
+      {action.label}
+    </Button>
+  );
+}
+
+/**
+ * A page header's actions: buttons from sm up, and below it the `primary`
+ * ones as buttons plus one kebab holding the rest. Three or four header
+ * buttons otherwise stack down a phone's first screen before any content.
+ * Goes in `PageHeader`'s `actions`. Same data shape and menu as
+ * {@link ToolbarActions}, but in the page's own button styles; an action with
+ * `items` is a menu on wide screens too. A header with one secondary action
+ * keeps its button.
+ */
+export function PageHeaderActions({
+  actions,
+  menuLabel = "More actions",
+  className,
+}: PageHeaderActionsProps) {
+  const secondary = actions.filter((a) => !a.primary);
+  const collapse = secondary.length >= 2;
+  const wide = (action: HeaderAction) =>
+    action.items ? (
+      <DropdownMenu key={action.key}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant={action.variant ?? "outline"}
+            leftIcon={action.icon}
+            rightIcon={<ChevronDown className="h-3.5 w-3.5" />}
+            disabled={action.disabled}
+            isLoading={action.isLoading}
+          >
+            {action.label}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {action.items.map((item) => (
+            <DropdownMenuItem key={item.key} disabled={item.disabled} onSelect={item.onSelect}>
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : (
+      <HeaderButton key={action.key} action={action} />
+    );
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2.5", className)}>
+      {actions.map((action) => (
+        // Below sm only the primary ones stay out when the rest collapse.
+        <div key={action.key} className={cn("contents", collapse && !action.primary && "max-sm:hidden")}>
+          {wide(action)}
+        </div>
+      ))}
+      {collapse ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" aria-label={menuLabel} className="px-2.5 sm:hidden">
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-[200px]">
+            {secondary.map((action) => (
+              <ActionMenuEntry key={action.key} action={action} />
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </div>
   );
 }

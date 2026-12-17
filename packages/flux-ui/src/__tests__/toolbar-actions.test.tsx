@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { ToolbarActions, type ToolbarAction } from "../toolbar-actions";
+import { PageHeaderActions, ToolbarActions, type ToolbarAction } from "../toolbar-actions";
 
 beforeAll(() => {
   if (!(globalThis as any).PointerEvent) {
@@ -89,5 +89,28 @@ describe("ToolbarActions", () => {
     fireEvent.keyDown(trigger, { key: "ArrowRight" });
     press(screen.getByRole("menuitem", { name: "Custom Risk Report" }));
     expect(onCustom).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps primary header actions out of the kebab and collapses the rest", () => {
+    const onEdit = vi.fn();
+    render(
+      <PageHeaderActions
+        actions={[
+          { key: "pay", label: "Initiate payout", primary: true, variant: "primary", onClick: () => {} },
+          { key: "summary", label: "Currency summary", onClick: () => {} },
+          { key: "edit", label: "Edit remitter details", onClick: onEdit },
+        ]}
+      />
+    );
+    press(kebab()!);
+    const menu = screen.getByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: /Initiate payout/ })).toBeNull();
+    press(within(menu).getByRole("menuitem", { name: /Edit remitter details/ }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a lone secondary header action as a button", () => {
+    render(<PageHeaderActions actions={[{ key: "a", label: "History", onClick: () => {} }]} />);
+    expect(kebab()).toBeNull();
   });
 });
