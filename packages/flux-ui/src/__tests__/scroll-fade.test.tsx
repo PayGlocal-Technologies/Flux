@@ -1,66 +1,39 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { useRef } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
-import { useScrollFade } from "../scroll-fade";
+import { describe, expect, it } from "vitest";
+import { SCROLL_FADE_CSS, SCROLL_FADE_X_CLASSES, useScrollFade } from "../scroll-fade";
 
-// jsdom has no layout and no ResizeObserver: the row's sizes are set by hand
-// and the observer only needs to exist.
-beforeAll(() => {
-  if (!(globalThis as any).ResizeObserver) {
-    (globalThis as any).ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-  }
-});
-
-function Row({ scrollWidth, clientWidth }: { scrollWidth: number; clientWidth: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useScrollFade(ref);
-  return (
-    <div
-      data-testid="row"
-      ref={(el) => {
-        ref.current = el;
-        if (el) {
-          Object.defineProperty(el, "scrollWidth", { configurable: true, value: scrollWidth });
-          Object.defineProperty(el, "clientWidth", { configurable: true, value: clientWidth });
-        }
-      }}
-    />
-  );
-}
-
-const fade = (el: HTMLElement) => [
-  el.style.getPropertyValue("--scroll-fade-start"),
-  el.style.getPropertyValue("--scroll-fade-end"),
-];
-
-describe("useScrollFade", () => {
-  it("fades nothing when the row fits", () => {
-    render(<Row scrollWidth={200} clientWidth={200} />);
-    const row = screen.getByTestId("row");
-    expect(fade(row)).toEqual(["0px", "0px"]);
-    // No scroll container either: the classes wait for this attribute.
-    expect(row.dataset.scrollOverflow).toBe("false");
+/**
+ * The fade is a scroll-driven CSS animation now, which jsdom cannot run. The
+ * Playwright check covers what it looks like; these pin the contract the CSS
+ * depends on.
+ */
+describe("scroll fade", () => {
+  it("is always a horizontal scroller with a hidden scrollbar", () => {
+    expect(SCROLL_FADE_X_CLASSES).toContain("flux-scroll-fade-x");
+    expect(SCROLL_FADE_X_CLASSES).toContain("overflow-x-auto");
+    expect(SCROLL_FADE_X_CLASSES).toContain("[scrollbar-width:none]");
+    // Room for a focus outline inside the clip, cancelled by the margin.
+    expect(SCROLL_FADE_X_CLASSES).toContain("p-1 -m-1");
   });
 
-  it("fades the side that still has more to see as the row scrolls", () => {
-    render(<Row scrollWidth={600} clientWidth={200} />);
-    const row = screen.getByTestId("row");
-    expect(row.dataset.scrollOverflow).toBe("true");
-    // At the start: only the end fades.
-    expect(fade(row)).toEqual(["0px", "28px"]);
+  it("fades nothing until a scroll timeline drives it", () => {
+    // A row that fits has an inactive timeline, so both edges sit at the
+    // registered initial value.
+    expect(SCROLL_FADE_CSS).toMatch(/@property --scroll-fade-start \{[^}]*initial-value: 0px/);
+    expect(SCROLL_FADE_CSS).toMatch(/@property --scroll-fade-end \{[^}]*initial-value: 0px/);
+  });
 
-    // Mid-scroll: both edges have more.
-    row.scrollLeft = 200;
-    fireEvent.scroll(row);
-    expect(fade(row)).toEqual(["28px", "28px"]);
+  it("applies the mask only where scroll timelines exist", () => {
+    // Unguarded, a browser without animation-timeline would run the animation
+    // as a 0s time animation and freeze it at its end: a permanent left fade.
+    const guarded = SCROLL_FADE_CSS.slice(SCROLL_FADE_CSS.indexOf("@supports (animation-timeline: scroll())"));
+    expect(guarded).toContain("mask-image");
+    expect(guarded).toContain("animation-timeline: scroll(self inline), scroll(self inline)");
+    expect(SCROLL_FADE_CSS.indexOf("mask-image")).toBeGreaterThan(
+      SCROLL_FADE_CSS.indexOf("@supports (animation-timeline: scroll())")
+    );
+  });
 
-    // At the end: only the start fades.
-    row.scrollLeft = 400;
-    fireEvent.scroll(row);
-    expect(fade(row)).toEqual(["28px", "0px"]);
+  it("keeps the deprecated hook as a no-op", () => {
+    expect(useScrollFade({ current: null })).toBeUndefined();
   });
 });

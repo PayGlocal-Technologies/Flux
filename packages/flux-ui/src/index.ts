@@ -221,7 +221,7 @@ export type {
 export { Tabs, TabsList, TabsTrigger, TabsContent } from "./tabs";
 export { UnderlineTabs, SegmentedTabs } from "./tab-presets";
 // A sideways-scrolling row with a hidden scrollbar and an edge fade on the side with more to see.
-export { SCROLL_FADE_X_CLASSES, useScrollFade } from "./scroll-fade";
+export { SCROLL_FADE_X_CLASSES, SCROLL_FADE_CSS, useScrollFade } from "./scroll-fade";
 export type { UnderlineTab, SegmentedTabOption } from "./tab-presets";
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "./accordion";
 

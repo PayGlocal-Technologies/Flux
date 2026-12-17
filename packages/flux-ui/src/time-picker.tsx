@@ -1,12 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
-import { RemoveScroll } from "react-remove-scroll";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { Clock, ChevronDown, X } from "lucide-react";
 import { cn } from "./utils";
 import { elevation } from "./elevation";
-import { ScrollLockTakeover } from "./scroll-lock";
+import { PopoverContent } from "./popover";
 
 /* ─── Types ──────────────────────────────────────────────────────────────── */
 
@@ -140,7 +139,9 @@ function ScrollColumn<T>({
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="relative z-10 overflow-y-scroll"
+        // `overscroll-contain`: a wheel that reaches the end of the column
+        // stops there rather than scrolling the page behind the open panel.
+        className="relative z-10 overflow-y-scroll overscroll-contain"
         style={{
           height: VISIBLE * ITEM_H,
           scrollSnapType: "y mandatory",
@@ -190,7 +191,6 @@ function ScrollColumn<T>({
 /* ─── TimePicker ─────────────────────────────────────────────────────────── */
 
 const PANEL_W = 224;
-const PANEL_H = 220;
 
 export const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
   (
@@ -234,46 +234,13 @@ export const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [value]);
 
-    /* ── Panel open/position ── */
+    /*
+      Placement, flipping, following the trigger on scroll, outside click and
+      Escape all come from Radix Popover via flux's `PopoverContent`. It used to
+      be measured once on open with a guessed panel height, which opened the
+      panel upwards 35px into its own trigger, since the real panel is taller.
+    */
     const [open, setOpen] = React.useState(false);
-    const [panelPos, setPanelPos] = React.useState({ top: 0, left: 0 });
-    const [mounted, setMounted] = React.useState(false);
-
-    const triggerRef = React.useRef<HTMLButtonElement>(null);
-    const panelRef = React.useRef<HTMLDivElement>(null);
-
-    React.useEffect(() => { setMounted(true); }, []);
-
-    function openPanel() {
-      if (disabled) return;
-      const el = triggerRef.current;
-      if (!el) return;
-      el.scrollIntoView({ block: "nearest", behavior: "auto" });
-      requestAnimationFrame(() => {
-        if (!triggerRef.current) return;
-        const rect = triggerRef.current.getBoundingClientRect();
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        let left = rect.left;
-        if (left + PANEL_W > vw - 8) left = vw - PANEL_W - 8;
-        let top = rect.bottom + 6;
-        if (top + PANEL_H > vh - 8) top = rect.top - PANEL_H - 6;
-        setPanelPos({ top, left });
-        setOpen(true);
-      });
-    }
-
-    /* Close on outside click */
-    React.useEffect(() => {
-      if (!open) return;
-      function handler(e: MouseEvent) {
-        const inTrigger = triggerRef.current?.contains(e.target as Node);
-        const inPanel = panelRef.current?.contains(e.target as Node);
-        if (!inTrigger && !inPanel) setOpen(false);
-      }
-      document.addEventListener("mousedown", handler);
-      return () => document.removeEventListener("mousedown", handler);
-    }, [open]);
 
     /* ── Emit value when columns change ── */
     function emitChange(h: number, m: number, p: "AM" | "PM") {
@@ -313,45 +280,31 @@ export const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
 
     /* ── Panel ── */
     /**
-     * Wrapped in `RemoveScroll` so the columns can be scrolled inside a modal
-     * Dialog or Drawer.
-     *
-     * Radix's Dialog renders its overlay inside `RemoveScroll` with only
-     * `Dialog.Content` as a shard. This panel is portaled to `document.body`, so
-     * it is neither the lock container nor a shard, and react-remove-scroll's
-     * `shouldPrevent` calls `preventDefault()` on every wheel and touch event it
-     * receives — leaving only the rows already on screen reachable, and every
-     * other time selectable solely by clicking two rows at a time.
-     *
-     * Mounting our own lock pushes it to the top of react-remove-scroll's
-     * `lockStack`, and the sidecar bails out for any lock that is not the last
-     * one, so this panel's scrolling is honoured while the dialog's own lock
-     * still holds for the page behind it. It is the same thing Radix `Select`
-     * does with its content, and the reason a Select works inside a dialog where
-     * this panel did not.
-     *
-     * Enabled unconditionally rather than only inside a dialog: the panel's
-     * position is `fixed` and computed once on open, so locking the page also
-     * stops it drifting away from its trigger on a scrollable page.
+     * `PopoverContent` takes over the scroll lock when it opens inside a modal
+     * Dialog or Drawer, so the hour and minute columns still take the wheel
+     * there (see `scroll-lock.tsx`). The page itself is no longer locked while
+     * the panel is open: that lock existed because the panel was pinned where
+     * it opened, and Radix now keeps it beside its trigger.
      */
-    const panel = open ? (
-      <RemoveScroll allowPinchZoom>
-        <div
-          ref={panelRef}
+    const panel = (
+        <PopoverContent
+          align="start"
+          side="bottom"
+          sideOffset={6}
+          collisionPadding={8}
+          // Focus stays on the trigger, as before the panel was a popover.
+          onOpenAutoFocus={(e) => e.preventDefault()}
           className={cn(
-            "isolate rounded-xl border border-border bg-popover text-popover-foreground",
-            elevation.popover,
-            "flex flex-col gap-0"
+            "isolate w-auto rounded-xl p-0",
+            "flex flex-col gap-0",
+            // The PopoverContent fade would change how the panel opens.
+            "transition-none"
           )}
           style={{
-            position: "fixed",
-            top: panelPos.top,
-            left: panelPos.left,
             width: PANEL_W,
             zIndex: 20000,
             // See DatePicker: a modal Radix Dialog puts `pointer-events: none`
-            // on <body>, which this portaled panel would otherwise inherit —
-            // the columns rendered but no row could be clicked.
+            // on <body>.
             pointerEvents: "auto",
           }}
         >
@@ -411,16 +364,8 @@ export const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
               </>
             )}
           </div>
-        </div>
-      </RemoveScroll>
-    ) : null;
-
-    /* ── Merge refs ── */
-    function mergeRef(el: HTMLButtonElement | null) {
-      (triggerRef as React.MutableRefObject<HTMLButtonElement | null>).current = el;
-      if (typeof ref === "function") ref(el);
-      else if (ref) (ref as React.MutableRefObject<HTMLButtonElement | null>).current = el;
-    }
+        </PopoverContent>
+    );
 
     return (
       <div className={cn("relative", className)}>
@@ -428,11 +373,12 @@ export const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
           <p className="mb-1.5 text-sm font-medium text-foreground">{label}</p>
         )}
 
+        <PopoverPrimitive.Root open={open} onOpenChange={(next) => setOpen(next && !disabled)}>
+        <PopoverPrimitive.Trigger asChild>
         <button
-          ref={mergeRef}
+          ref={ref}
           type="button"
           disabled={disabled}
-          onClick={() => (open ? setOpen(false) : openPanel())}
           className={cn(
             "flex h-11 min-h-11 w-full items-center gap-3 rounded-lg border border-border bg-card px-4 text-left text-[15px]",
             elevation.field,
@@ -466,12 +412,10 @@ export const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
             />
           )}
         </button>
+        </PopoverPrimitive.Trigger>
 
-        {/* Wrapped so the hour/minute columns can be scrolled when the picker
-            opens inside a Dialog or Drawer. See `scroll-lock.tsx`. */}
-        {mounted &&
-          panel &&
-          createPortal(<ScrollLockTakeover>{panel}</ScrollLockTakeover>, document.body)}
+        {panel}
+        </PopoverPrimitive.Root>
       </div>
     );
   }
