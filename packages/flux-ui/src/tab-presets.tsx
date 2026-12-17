@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 import { Tabs, TabsList, TabsTrigger } from "./tabs";
-import { SCROLL_FADE_X_CLASSES, useScrollFade } from "./scroll-fade";
+import { SCROLL_FADE_CSS, SCROLL_FADE_SIZE, SCROLL_FADE_X_CLASSES } from "./scroll-fade";
 import { cn } from "./utils";
 
 /**
@@ -37,9 +37,14 @@ export interface UnderlineTab {
  * Page-level tab bar with a single shared indicator that slides between tabs,
  * rather than each tab drawing its own underline.
  *
- * The indicator's position and width are measured from the DOM: text tabs have
- * different widths, so this cannot be derived from props or state. It sits
- * flush on the row's own bottom border instead of floating below the label.
+ * The indicator is placed by CSS anchor positioning: the active tab is the
+ * anchor, and the indicator takes its left edge, width and bottom from it, so
+ * a label that grows (a count arriving beside a tab's name) or a sibling that
+ * shifts it along moves the indicator with no script measuring anything. It
+ * sits flush on the tab's bottom edge instead of floating below the label.
+ * Where anchor positioning is missing (Safari before 26) the shared indicator
+ * is hidden and the active tab draws the same 2px underline itself, so only
+ * the slide is lost.
  *
  * `actions` renders flush right on the same row, tabs staying left-aligned,
  * which is where a page puts its primary CTA.
@@ -64,47 +69,32 @@ export function UnderlineTabs({
 }) {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const listRef = useRef<HTMLDivElement>(null);
-  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
-  useScrollFade(listRef);
+  // One anchor name per strip, so two UnderlineTabs on a page never share one.
+  // useId's punctuation is not valid in a dashed ident.
+  const anchorName = `--flux-tab-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
+  // Bring the active tab into view when the strip scrolls. Only the strip
+  // moves, never the page (scrollIntoView would scroll the page too). This is
+  // the one thing left in script: CSS cannot scroll a container.
   useEffect(() => {
     const el = tabRefs.current[value];
-    if (!el) return;
-    const measure = () => {
-      const next = { left: el.offsetLeft, width: el.offsetWidth };
-      setIndicator((prev) =>
-        prev && prev.left === next.left && prev.width === next.width ? prev : next
-      );
-    };
-    // Measured from a ResizeObserver callback rather than the effect body: it
-    // reads post-layout geometry, which is not derivable from render. The
-    // observer fires once on observe (the initial measure) and again whenever
-    // the active tab or the strip changes size, so a label that grows after
-    // the first paint (a count arriving beside a tab's name) or a sibling
-    // whose change shifts this tab along the row both move the indicator;
-    // keyed on `value` alone, it used to sit where the tab was first measured.
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    if (el.parentElement) observer.observe(el.parentElement);
-    // Bring the active tab into view when the strip scrolls. Only the strip
-    // moves, never the page (scrollIntoView would scroll the page too).
     const list = listRef.current;
-    if (list && list.scrollWidth > list.clientWidth) {
-      const start = el.offsetLeft;
-      const end = start + el.offsetWidth;
-      if (start < list.scrollLeft || end > list.scrollLeft + list.clientWidth) {
-        list.scrollLeft = Math.max(0, start - 24);
-      }
+    if (!el || !list || list.scrollWidth <= list.clientWidth) return;
+    const start = el.offsetLeft;
+    const end = start + el.offsetWidth;
+    // Under an edge fade counts as out of view: a tab half faded out at the
+    // end of the strip does not read as the selected one.
+    if (
+      start < list.scrollLeft + SCROLL_FADE_SIZE ||
+      end > list.scrollLeft + list.clientWidth - SCROLL_FADE_SIZE
+    ) {
+      list.scrollLeft = Math.max(0, start - 24);
     }
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
   }, [value]);
 
   return (
     <Tabs value={value} onValueChange={onValueChange} className={className}>
+      <style>{SCROLL_FADE_CSS + UNDERLINE_INDICATOR_CSS}</style>
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* `relative` here rather than on the row, so the indicator measures
             against the tab strip itself and is unaffected by `actions`. */}
@@ -122,19 +112,18 @@ export function UnderlineTabs({
                 tabRefs.current[tab.value] = el;
               }}
               value={tab.value}
-              className="h-auto shrink-0 rounded-none px-0 py-2.5 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
+              style={
+                tab.value === value ? ({ anchorName } as CSSProperties) : undefined
+              }
+              className="flux-underline-tab h-auto shrink-0 rounded-none px-0 py-2.5 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
             >
               {tab.label}
             </TabsTrigger>
           ))}
           <span
             aria-hidden
-            className="absolute bottom-0 h-0.5 bg-primary transition-all duration-200 ease-out"
-            style={{
-              left: indicator?.left ?? 0,
-              width: indicator?.width ?? 0,
-              opacity: indicator ? 1 : 0,
-            }}
+            className="flux-underline-indicator absolute h-0.5 bg-primary transition-all duration-200 ease-out"
+            style={{ positionAnchor: anchorName } as CSSProperties}
           />
         </TabsList>
 
@@ -143,6 +132,21 @@ export function UnderlineTabs({
     </Tabs>
   );
 }
+
+/**
+ * The indicator's placement, and the per-tab underline that replaces it where
+ * anchor positioning is missing. In a `<style>` because the values are CSS
+ * functions an inline style cannot guard with `@supports`.
+ */
+const UNDERLINE_INDICATOR_CSS = `
+@supports (anchor-name: --a) {
+  .flux-underline-indicator { left: anchor(left); bottom: anchor(bottom); width: anchor-size(width); }
+}
+@supports not (anchor-name: --a) {
+  .flux-underline-indicator { display: none; }
+  .flux-underline-tab[data-state="active"] { box-shadow: inset 0 -2px 0 var(--primary); }
+}
+`;
 
 export interface SegmentedTabOption<T extends string = string> {
   value: T;
@@ -185,17 +189,15 @@ export function SegmentedTabs<T extends string>({
   collapseToSelect?: boolean;
   className?: string;
 }) {
-  const listRef = useRef<HTMLDivElement>(null);
-  useScrollFade(listRef);
   return (
     <>
+      <style>{SCROLL_FADE_CSS}</style>
       <Tabs
         value={value}
         onValueChange={(next) => onValueChange(next as T)}
         className={cn(collapseToSelect && "hidden md:block", className)}
       >
         <TabsList
-          ref={listRef}
           aria-label={label}
           className={cn(
             "h-auto max-w-full min-w-0 justify-start gap-4 rounded-none border-0 bg-transparent p-0",

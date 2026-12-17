@@ -744,7 +744,6 @@ export function DataTable<T>({
    * point of the shadow is to mark the edge that content is passing beneath.
    */
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [edge, setEdge] = useState({ start: false, end: false, height: 0 });
 
   const syncEdges = useCallback(() => {
     const el = scrollRef.current;
@@ -754,19 +753,22 @@ export function DataTable<T>({
     // 1px of slack: sub-pixel widths mean scrollLeft rarely reaches `max`
     // exactly, which would leave the end shadow stuck on at full scroll.
     const end = max > 1 && el.scrollLeft < max - 1;
-    // The visible height, for the edge shadows (see the strip before the table).
-    const height = el.clientHeight;
     /*
-      Keep the same object when nothing changed. This runs on every scroll
-      event and every resize the observer reports; a fresh object each time
-      re-rendered the whole table (every row and cell) dozens of times a
-      second while scrolling sideways, though the edges only flip twice.
+      Written straight to the scroller, not through React state. Every reader
+      is CSS: the edge strip below, `frozenColumn`'s shadow and the row action
+      fade (`group-data-[…]/table-scroll`), and apps that style against the
+      same attributes. As state, each flip re-rendered the whole table, every
+      row and cell. React leaves these alone: it only writes an attribute
+      when its own prop changes, and the props below never do.
+
+      Not a scroll-driven animation (animation-timeline: scroll()), which
+      would need no script at all: the attributes are public, apps select on
+      them, and they need a value in every browser, not only Safari 26+.
     */
-    setEdge((prev) =>
-      prev.start === start && prev.end === end && prev.height === height
-        ? prev
-        : { start, end, height }
-    );
+    el.dataset.scrolledStart = String(start);
+    el.dataset.scrolledEnd = String(end);
+    // The visible height, for the edge shadows (see the strip before the table).
+    el.style.setProperty("--table-visible-height", `${el.clientHeight}px`);
   }, []);
 
   /**
@@ -875,8 +877,9 @@ export function DataTable<T>({
         ref={scrollRef}
         onScroll={syncEdges}
         // Read by `frozenColumn`'s shadow through `group-data-[…]/table-scroll`.
-        data-scrolled-start={edge.start ? "true" : "false"}
-        data-scrolled-end={edge.end ? "true" : "false"}
+        // Initial values only; `syncEdges` keeps them current.
+        data-scrolled-start="false"
+        data-scrolled-end="false"
         className={cn(
           /*
             `relative` makes this the containing block for every absolutely
@@ -903,24 +906,16 @@ export function DataTable<T>({
             first child and nothing that targets it by position (the card's
             height cap, a caller's sticky header) changes. Shown only while
             the table overflows, from the same edge state frozenColumn reads. */}
-        {(edge.start || edge.end) && (
-          <div aria-hidden className="pointer-events-none sticky top-0 left-0 z-[21] h-0 w-full">
-            <div
-              className={cn(
-                "absolute top-0 left-0 w-3 bg-gradient-to-r from-foreground/[0.08] to-transparent transition-opacity duration-150",
-                edge.start ? "opacity-100" : "opacity-0"
-              )}
-              style={{ height: edge.height }}
-            />
-            <div
-              className={cn(
-                "absolute top-0 right-0 w-3 bg-gradient-to-l from-foreground/[0.08] to-transparent transition-opacity duration-150",
-                edge.end ? "opacity-100" : "opacity-0"
-              )}
-              style={{ height: edge.height }}
-            />
-          </div>
-        )}
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none sticky top-0 left-0 z-[21] hidden h-0 w-full",
+            "group-data-[scrolled-start=true]/table-scroll:block group-data-[scrolled-end=true]/table-scroll:block"
+          )}
+        >
+          <div className="absolute top-0 left-0 h-(--table-visible-height) w-3 bg-gradient-to-r from-foreground/[0.08] to-transparent opacity-0 transition-opacity duration-150 group-data-[scrolled-start=true]/table-scroll:opacity-100" />
+          <div className="absolute top-0 right-0 h-(--table-visible-height) w-3 bg-gradient-to-l from-foreground/[0.08] to-transparent opacity-0 transition-opacity duration-150 group-data-[scrolled-end=true]/table-scroll:opacity-100" />
+        </div>
         <table
           className={cn(tableLayout === "auto" && "min-w-[920px]")}
           style={{

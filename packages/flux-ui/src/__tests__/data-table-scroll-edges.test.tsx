@@ -8,8 +8,8 @@ import { DataTable, type Column } from "../data-table";
  * every table of both apps. They were recomputed only on scroll, on a window
  * `resize`, and when the column or row count changed, so a container resize
  * (a sidebar collapsing) or wider content at the same row count (the next
- * page of a cursor-paged list) left them stale until the user scrolled. And
- * every scroll event stored a fresh object, re-rendering the whole table.
+ * page of a cursor-paged list) left them stale until the user scrolled. They
+ * are written to the DOM directly now, so no scroll re-renders the table.
  *
  * jsdom does no layout, so the scroller's sizes are stubbed and the
  * ResizeObserver is a fake whose callback the test fires by hand, the way the
@@ -163,31 +163,26 @@ describe("DataTable scroll edges", () => {
     expect(scroller.dataset.scrolledEnd).toBe("false");
   });
 
-  it("does not re-render the table for scroll events that move no edge", () => {
+  it("never re-renders the table for scrolling, even when an edge flips", () => {
     layout.scrollWidth = 900;
     const { scroller } = setup();
-    layout.scrollLeft = 50;
-    fireEvent.scroll(scroller); // start flips on: one re-render is expected
     const before = cellRenders;
 
-    // Twenty more scroll events inside the range, and twenty observer reports
-    // of an unchanged size: no edge moves.
-    for (let x = 60; x < 260; x += 10) {
+    // The start edge flips on, twenty scroll events and observer reports
+    // follow, then the end edge flips off. The attributes are written to the
+    // DOM directly, so none of it renders a row.
+    for (let x = 50; x <= 400; x += 10) {
       layout.scrollLeft = x;
       fireEvent.scroll(scroller);
       reportResize();
     }
 
-    // At most one render of the rows over all forty events. React may render
-    // a component once more after a state change before its same-state
-    // bail-out applies (documented useState behaviour); anything per event
-    // would be twenty or more renders of the three rows.
-    expect(cellRenders - before).toBeLessThanOrEqual(rows(3).length);
+    expect(cellRenders).toBe(before);
     expect(scroller.dataset.scrolledStart).toBe("true");
-    expect(scroller.dataset.scrolledEnd).toBe("true");
+    expect(scroller.dataset.scrolledEnd).toBe("false");
   });
 
-  it("re-renders when the visible height changes, for the edge-shadow strip", () => {
+  it("writes the visible height for the edge-shadow strip, without a re-render", () => {
     layout.scrollWidth = 900;
     const { scroller } = setup();
     const before = cellRenders;
@@ -195,7 +190,25 @@ describe("DataTable scroll edges", () => {
     layout.clientHeight = 420;
     reportResize();
 
-    expect(cellRenders).toBeGreaterThan(before);
+    expect(scroller.style.getPropertyValue("--table-visible-height")).toBe("420px");
+    expect(cellRenders).toBe(before);
+    expect(scroller.dataset.scrolledEnd).toBe("true");
+  });
+
+  it("keeps the attributes through a re-render of the table", () => {
+    layout.scrollWidth = 900;
+    const { scroller, rerender } = setup();
+    expect(scroller.dataset.scrolledEnd).toBe("true");
+
+    // A parent re-render with new data of the same length: React must not
+    // put its initial "false" back over the value syncEdges wrote.
+    rerender(
+      <DataTable
+        columns={COLUMNS}
+        data={rows(3).map((r) => ({ ...r, name: `${r.name}!` }))}
+        rowKey={(r) => r.id}
+      />
+    );
     expect(scroller.dataset.scrolledEnd).toBe("true");
   });
 

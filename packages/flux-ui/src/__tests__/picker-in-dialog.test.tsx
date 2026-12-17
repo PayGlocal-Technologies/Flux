@@ -6,7 +6,7 @@ import { DatePicker } from "../date-picker";
 import { TimePicker } from "../time-picker";
 
 /**
- * Both pickers portal their panel to `document.body`. A modal Radix Dialog sets
+ * Both pickers portal their panel (a Radix popover) to `document.body`. A modal Radix Dialog sets
  * `pointer-events: none` on `<body>` for as long as it is open, so a panel that
  * does not re-enable pointer events for itself renders perfectly and answers no
  * click — which is exactly how the MCA "Start a new batch" drawer's date and
@@ -91,7 +91,7 @@ describe("pickers inside a modal drawer", () => {
     const day = await screen.findByRole("button", { name: "17" });
     // The panel must opt back into pointer events, or this click never lands
     // on the day in a real browser.
-    const panel = day.closest("[style*='position: fixed']") as HTMLElement;
+    const panel = day.closest("[data-side]") as HTMLElement;
     expect(panel.style.pointerEvents).toBe("auto");
 
     fireEvent.click(day);
@@ -107,7 +107,7 @@ describe("pickers inside a modal drawer", () => {
     fireEvent.click(screen.getByText("09:30 AM"));
 
     const panel = (await screen.findByText("Hr")).closest(
-      "[style*='position: fixed']"
+      "[data-side]"
     ) as HTMLElement;
     expect(panel.style.pointerEvents).toBe("auto");
 
@@ -129,7 +129,7 @@ describe("pickers inside a modal drawer", () => {
 
     // The whole panel, time columns and footer included, opts back in.
     const panel = (await screen.findByText("OK")).closest(
-      "[style*='position: fixed']"
+      "[data-side]"
     ) as HTMLElement;
     expect(panel.style.pointerEvents).toBe("auto");
 
