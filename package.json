@@ -14,8 +14,6 @@
     "build:ui": "npm run check-types --workspace=packages/flux-ui"
   },
   "overrides": {
-    "esbuild": "^0.28.1",
-    "postcss": "^8.5.35",
     "terser": "^5.51.3"
   }
 }
