@@ -26,7 +26,7 @@ export function InputPlayground() {
     if (disabled) extra += " disabled";
     if (readOnly) extra += " readOnly";
     if (invalid) extra += ` aria-invalid={true}`;
-    const ph = placeholder ? ` placeholder="${placeholder.replace(/"/g, '\\"')}"` : "";
+    const ph = placeholder ? ` placeholder="${placeholder.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"` : "";
     return `<Label htmlFor="demo">Name</Label>\n<Input id="demo"${typeAttr}${cls}${ph}${extra} />`;
   }, [disabled, readOnly, invalid, placeholder, width, inputType]);
 
