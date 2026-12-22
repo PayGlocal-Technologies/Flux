@@ -478,8 +478,18 @@ function SortIndicator({ order }: { order: SortOrder | null }) {
  */
 function parseMinMaxWidth(width: string | undefined): { min: string; max: string } | null {
   if (!width) return null;
-  const match = /^minmax\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$/.exec(width.trim());
-  return match ? { min: match[1], max: match[2] } : null;
+  // Parsed by hand rather than with a backtracking regex: `width` is caller
+  // input, and the old `\s*([^,]+?)\s*` pattern ran in polynomial time on
+  // long runs of spaces.
+  const value = width.trim();
+  if (!value.startsWith("minmax(") || !value.endsWith(")")) return null;
+  const inner = value.slice("minmax(".length, -1);
+  const comma = inner.indexOf(",");
+  if (comma < 0) return null;
+  const min = inner.slice(0, comma).trim();
+  const max = inner.slice(comma + 1).trim();
+  if (!min || !max || max.includes(")")) return null;
+  return { min, max };
 }
 
 /** `1fr`, `2fr`, … — a Grid flex unit, meaningless as a table `width`. */

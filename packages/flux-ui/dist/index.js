@@ -4450,8 +4450,15 @@ function SortIndicator({ order }) {
 }
 function parseMinMaxWidth(width) {
   if (!width) return null;
-  const match = /^minmax\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$/.exec(width.trim());
-  return match ? { min: match[1], max: match[2] } : null;
+  const value = width.trim();
+  if (!value.startsWith("minmax(") || !value.endsWith(")")) return null;
+  const inner = value.slice("minmax(".length, -1);
+  const comma = inner.indexOf(",");
+  if (comma < 0) return null;
+  const min = inner.slice(0, comma).trim();
+  const max = inner.slice(comma + 1).trim();
+  if (!min || !max || max.includes(")")) return null;
+  return { min, max };
 }
 function isFlexUnit(value) {
   return /^[\d.]*fr$/.test(value.trim());
