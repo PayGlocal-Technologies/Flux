@@ -62,6 +62,10 @@ const variantProgressBar: Record<FlagVariant, string> = {
   error: "bg-red-500",
 };
 
+/** scaleX, not width: a transform animates without layout. */
+const FLAG_COUNTDOWN_KEYFRAMES =
+  "@keyframes flux-flag-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}";
+
 const variantIconColor: Record<FlagVariant, string> = {
   info: "text-blue-500",
   success: "text-green-500",
@@ -93,50 +97,18 @@ const Flag = React.forwardRef<HTMLDivElement, FlagProps>(
     },
     ref
   ) => {
-    const [progress, setProgress] = React.useState(100);
-    const pausedRef = React.useRef(false);
-    const startTimeRef = React.useRef<number | null>(null);
-    const elapsedRef = React.useRef(0);
-    const rafRef = React.useRef<number | null>(null);
     const duration = autoDismiss === false ? null : autoDismiss;
 
-    React.useEffect(() => {
-      if (duration === null) return;
-
-      const tick = (now: number) => {
-        if (pausedRef.current) {
-          startTimeRef.current = now;
-          rafRef.current = requestAnimationFrame(tick);
-          return;
-        }
-        if (startTimeRef.current === null) startTimeRef.current = now;
-        elapsedRef.current += now - startTimeRef.current;
-        startTimeRef.current = now;
-
-        const remaining = Math.max(0, duration - elapsedRef.current);
-        const pct = (remaining / duration) * 100;
-        setProgress(pct);
-
-        if (remaining <= 0) {
-          onDismiss?.();
-          return;
-        }
-        rafRef.current = requestAnimationFrame(tick);
-      };
-
-      rafRef.current = requestAnimationFrame(tick);
-      return () => {
-        if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-      };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [duration]);
-
-    const handleMouseEnter = () => {
-      pausedRef.current = true;
-    };
-    const handleMouseLeave = () => {
-      pausedRef.current = false;
-      startTimeRef.current = null;
+    /*
+      The countdown is a CSS animation, not a timer: the browser shrinks the
+      bar on the compositor, `:hover` pauses it (animation-play-state), and
+      its `animationend` is the dismiss. It used to be a requestAnimationFrame
+      loop that set state every frame, re-rendering the Flag ~60 times a
+      second for as long as it was on screen.
+    */
+    const handleCountdownEnd = (e: React.AnimationEvent<HTMLDivElement>) => {
+      // Only the bar's own countdown; an animation inside `actions` bubbles too.
+      if (e.target === e.currentTarget) onDismiss?.();
     };
 
     const DefaultIcon = defaultIcons[variant];
@@ -148,10 +120,8 @@ const Flag = React.forwardRef<HTMLDivElement, FlagProps>(
         role="alert"
         aria-live="assertive"
         aria-atomic="true"
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
         className={cn(
-          "relative w-80 overflow-hidden rounded-xl border border-border bg-card",
+          "group/flag relative w-80 overflow-hidden rounded-xl border border-border bg-card",
           elevation.popover,
           "border-l-4",
           variantBorder[variant],
@@ -199,9 +169,26 @@ const Flag = React.forwardRef<HTMLDivElement, FlagProps>(
         {/* Auto-dismiss progress bar */}
         {duration !== null && (
           <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-muted">
+            {/* flux ships no stylesheet, so the keyframes travel with the
+                component (the same way ChartStyle carries its colours). */}
+            <style>{FLAG_COUNTDOWN_KEYFRAMES}</style>
             <div
-              className={cn("h-full transition-none", variantProgressBar[variant])}
-              style={{ width: `${progress}%` }}
+              // A new duration restarts the countdown from full.
+              key={duration}
+              onAnimationEnd={handleCountdownEnd}
+              className={cn(
+                "h-full origin-left group-hover/flag:[animation-play-state:paused]",
+                variantProgressBar[variant]
+              )}
+              // Longhands, not the `animation` shorthand: the shorthand also
+              // sets animation-play-state inline, which would beat the
+              // hover-to-pause class and never let the countdown pause.
+              style={{
+                animationName: "flux-flag-countdown",
+                animationDuration: `${duration}ms`,
+                animationTimingFunction: "linear",
+                animationFillMode: "forwards",
+              }}
             />
           </div>
         )}

@@ -26,7 +26,7 @@ export type { SingleSelectProps, SingleSelectOption } from "./single-select";
 export { defaultOptionFilter } from "./option-filter";
 export { isScrollLocked, ScrollLockTakeover } from "./scroll-lock";
 export type { OptionFilter, FilterableOption } from "./option-filter";
-export { Textarea } from "./textarea";
+export { Textarea, type TextareaProps } from "./textarea";
 export { Label } from "./label";
 export { Checkbox } from "./checkbox";
 export type { CheckboxProps } from "./checkbox";
@@ -220,6 +220,8 @@ export type {
 // Tabs & Accordion
 export { Tabs, TabsList, TabsTrigger, TabsContent } from "./tabs";
 export { UnderlineTabs, SegmentedTabs } from "./tab-presets";
+// A sideways-scrolling row with a hidden scrollbar and an edge fade on the side with more to see.
+export { SCROLL_FADE_X_CLASSES, SCROLL_FADE_CSS, useScrollFade } from "./scroll-fade";
 export type { UnderlineTab, SegmentedTabOption } from "./tab-presets";
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "./accordion";
 
@@ -271,6 +273,7 @@ export type {
   ColumnManagerProps,
   ColumnPreferences,
   ManagedColumn,
+  ColumnPreferenceStorage,
   UseColumnPreferencesOptions,
   UseColumnPreferencesResult,
 } from "./column-manager";

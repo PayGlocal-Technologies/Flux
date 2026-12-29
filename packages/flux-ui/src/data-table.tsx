@@ -387,13 +387,16 @@ export function normalizePagination(
 
   if (pagination.mode === "client") {
     const pageSize = pagination.pageSize ?? 10;
+    const totalPages = Math.max(1, Math.ceil(rowsHeld / pageSize));
     return {
       ...shared,
       sliceLocally: true,
-      page: internalPage,
+      // Clamped: rows filtered away under a later page would otherwise leave
+      // an empty page with no pager to step back from it.
+      page: Math.min(internalPage, totalPages),
       pageSize,
       total: rowsHeld,
-      totalPages: Math.max(1, Math.ceil(rowsHeld / pageSize)),
+      totalPages,
     };
   }
 
@@ -475,8 +478,18 @@ function SortIndicator({ order }: { order: SortOrder | null }) {
  */
 function parseMinMaxWidth(width: string | undefined): { min: string; max: string } | null {
   if (!width) return null;
-  const match = /^minmax\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$/.exec(width.trim());
-  return match ? { min: match[1], max: match[2] } : null;
+  // Parsed by hand rather than with a backtracking regex: `width` is caller
+  // input, and the old `\s*([^,]+?)\s*` pattern ran in polynomial time on
+  // long runs of spaces.
+  const value = width.trim();
+  if (!value.startsWith("minmax(") || !value.endsWith(")")) return null;
+  const inner = value.slice("minmax(".length, -1);
+  const comma = inner.indexOf(",");
+  if (comma < 0) return null;
+  const min = inner.slice(0, comma).trim();
+  const max = inner.slice(comma + 1).trim();
+  if (!min || !max || max.includes(")")) return null;
+  return { min, max };
 }
 
 /** `1fr`, `2fr`, … — a Grid flex unit, meaningless as a table `width`. */
@@ -741,31 +754,65 @@ export function DataTable<T>({
    * point of the shadow is to mark the edge that content is passing beneath.
    */
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [edge, setEdge] = useState({ start: false, end: false });
 
   const syncEdges = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
-    setEdge({
-      start: el.scrollLeft > 1,
-      // 1px of slack: sub-pixel widths mean scrollLeft rarely reaches `max`
-      // exactly, which would leave the end shadow stuck on at full scroll.
-      end: max > 1 && el.scrollLeft < max - 1,
-    });
+    const start = el.scrollLeft > 1;
+    // 1px of slack: sub-pixel widths mean scrollLeft rarely reaches `max`
+    // exactly, which would leave the end shadow stuck on at full scroll.
+    const end = max > 1 && el.scrollLeft < max - 1;
+    /*
+      Written straight to the scroller, not through React state. Every reader
+      is CSS: the edge strip below, `frozenColumn`'s shadow and the row action
+      fade (`group-data-[…]/table-scroll`), and apps that style against the
+      same attributes. As state, each flip re-rendered the whole table, every
+      row and cell. React leaves these alone: it only writes an attribute
+      when its own prop changes, and the props below never do.
+
+      Not a scroll-driven animation (animation-timeline: scroll()), which
+      would need no script at all: the attributes are public, apps select on
+      them, and they need a value in every browser, not only Safari 26+.
+    */
+    el.dataset.scrolledStart = String(start);
+    el.dataset.scrolledEnd = String(end);
+    // The visible height, for the edge shadows (see the strip before the table).
+    el.style.setProperty("--table-visible-height", `${el.clientHeight}px`);
   }, []);
 
   /**
    * Measured after layout rather than during render — it reads `scrollWidth`,
-   * which render cannot know. Re-run when the column or row count changes,
-   * since either changes whether the table overflows at all.
+   * which render cannot know.
+   *
+   * A ResizeObserver on the scroller and on its table, not a window `resize`
+   * listener: whether the table overflows changes with its container (a
+   * sidebar collapsing, a drawer opening, the page's own layout) and with its
+   * content (wider values on the next page, a column shown), and neither of
+   * those resizes the window. The observer covers window resizes too, and
+   * reports at most once a frame, after layout, so reading the widths here
+   * forces no extra layout.
+   *
+   * Re-run when the column or row count changes: the `<table>` element is
+   * replaced when the table empties or fills, and the new one must be observed.
    */
   useEffect(() => {
+    const el = scrollRef.current;
     const raf = requestAnimationFrame(syncEdges);
-    window.addEventListener("resize", syncEdges);
+    if (!el || typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncEdges);
+      return () => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener("resize", syncEdges);
+      };
+    }
+    const observer = new ResizeObserver(syncEdges);
+    observer.observe(el);
+    const table = el.querySelector("table");
+    if (table) observer.observe(table);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", syncEdges);
+      observer.disconnect();
     };
   }, [syncEdges, columns.length, paginated.length]);
 
@@ -840,8 +887,9 @@ export function DataTable<T>({
         ref={scrollRef}
         onScroll={syncEdges}
         // Read by `frozenColumn`'s shadow through `group-data-[…]/table-scroll`.
-        data-scrolled-start={edge.start ? "true" : "false"}
-        data-scrolled-end={edge.end ? "true" : "false"}
+        // Initial values only; `syncEdges` keeps them current.
+        data-scrolled-start="false"
+        data-scrolled-end="false"
         className={cn(
           /*
             `relative` makes this the containing block for every absolutely
@@ -860,6 +908,24 @@ export function DataTable<T>({
         )}
         style={{ scrollbarWidth: "thin", scrollbarColor: "var(--border) transparent" }}
       >
+        {/* "More columns this way": a soft shadow on each edge the table can
+            still scroll towards. With the scrollbar thumb hidden until hover,
+            nothing else showed a phone user that a table scrolled at all.
+            A zero-height strip stuck to the scroll area's visible top-left
+            corner holds them, so this element stays the scroll container's
+            first child and nothing that targets it by position (the card's
+            height cap, a caller's sticky header) changes. Shown only while
+            the table overflows, from the same edge state frozenColumn reads. */}
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none sticky top-0 left-0 z-[21] hidden h-0 w-full",
+            "group-data-[scrolled-start=true]/table-scroll:block group-data-[scrolled-end=true]/table-scroll:block"
+          )}
+        >
+          <div className="absolute top-0 left-0 h-(--table-visible-height) w-3 bg-gradient-to-r from-foreground/[0.08] to-transparent opacity-0 transition-opacity duration-150 group-data-[scrolled-start=true]/table-scroll:opacity-100" />
+          <div className="absolute top-0 right-0 h-(--table-visible-height) w-3 bg-gradient-to-l from-foreground/[0.08] to-transparent opacity-0 transition-opacity duration-150 group-data-[scrolled-end=true]/table-scroll:opacity-100" />
+        </div>
         <table
           className={cn(tableLayout === "auto" && "min-w-[920px]")}
           style={{

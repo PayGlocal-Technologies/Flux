@@ -1,6 +1,6 @@
 import { ClassValue } from 'clsx';
 import * as React$1 from 'react';
-import { ButtonHTMLAttributes, HTMLAttributes, ReactNode, ComponentProps, AnchorHTMLAttributes, CSSProperties, ComponentPropsWithoutRef } from 'react';
+import { ButtonHTMLAttributes, HTMLAttributes, ReactNode, ComponentProps, AnchorHTMLAttributes, RefObject, CSSProperties, ComponentPropsWithoutRef } from 'react';
 import * as class_variance_authority_types from 'class-variance-authority/types';
 import * as LabelPrimitive from '@radix-ui/react-label';
 import { VariantProps } from 'class-variance-authority';
@@ -383,7 +383,21 @@ declare function ScrollLockTakeover({ children }: {
     children: React$1.ReactNode;
 }): React$1.JSX.Element;
 
-declare const Textarea: React$1.ForwardRefExoticComponent<Omit<React$1.DetailedHTMLProps<React$1.TextareaHTMLAttributes<HTMLTextAreaElement>, HTMLTextAreaElement>, "ref"> & React$1.RefAttributes<HTMLTextAreaElement>>;
+interface TextareaProps extends React$1.ComponentProps<"textarea"> {
+    /**
+     * Grow and shrink with the content instead of staying a fixed height, using
+     * CSS `field-sizing: content` (wrapped lines count). Off by default, so
+     * existing textareas are unchanged.
+     *
+     * Browsers without `field-sizing` keep a fixed `minRows` height and scroll.
+     */
+    autoResize?: boolean;
+    /** With `autoResize`: never shorter than this many rows. Default 3. */
+    minRows?: number;
+    /** With `autoResize`: never taller than this many rows; scrolls past it. Default unlimited. */
+    maxRows?: number;
+}
+declare const Textarea: React$1.ForwardRefExoticComponent<Omit<TextareaProps, "ref"> & React$1.RefAttributes<HTMLTextAreaElement>>;
 
 declare const Label: React$1.ForwardRefExoticComponent<Omit<LabelPrimitive.LabelProps & React$1.RefAttributes<HTMLLabelElement>, "ref"> & VariantProps<(props?: class_variance_authority_types.ClassProp | undefined) => string> & React$1.RefAttributes<HTMLLabelElement>>;
 
@@ -886,7 +900,7 @@ type MenuItemAnchorProps = MenuItemBaseProps & AnchorHTMLAttributes<HTMLAnchorEl
     href: string;
 };
 type MenuItemProps = MenuItemButtonProps | MenuItemAnchorProps;
-declare const MenuItem: React$1.ForwardRefExoticComponent<MenuItemProps & React$1.RefAttributes<HTMLAnchorElement | HTMLButtonElement>>;
+declare const MenuItem: React$1.ForwardRefExoticComponent<MenuItemProps & React$1.RefAttributes<HTMLButtonElement | HTMLAnchorElement>>;
 interface MenuProps extends HTMLAttributes<HTMLElement> {
     children: ReactNode;
 }
@@ -1000,12 +1014,22 @@ interface UnderlineTab {
  * Page-level tab bar with a single shared indicator that slides between tabs,
  * rather than each tab drawing its own underline.
  *
- * The indicator's position and width are measured from the DOM: text tabs have
- * different widths, so this cannot be derived from props or state. It sits
- * flush on the row's own bottom border instead of floating below the label.
+ * The indicator is placed by CSS anchor positioning: the active tab is the
+ * anchor, and the indicator takes its left edge, width and bottom from it, so
+ * a label that grows (a count arriving beside a tab's name) or a sibling that
+ * shifts it along moves the indicator with no script measuring anything. It
+ * sits flush on the tab's bottom edge instead of floating below the label.
+ * Where anchor positioning is missing (Safari before 26) the shared indicator
+ * is hidden and the active tab draws the same 2px underline itself, so only
+ * the slide is lost.
  *
  * `actions` renders flush right on the same row, tabs staying left-aligned,
  * which is where a page puts its primary CTA.
+ *
+ * Tabs wider than their container (a phone, a narrow card) scroll sideways
+ * inside the strip, with an edge fade on the side that has more, instead of
+ * being cut off with no way to reach them. The active tab is scrolled into
+ * view, so a page opened on the last tab shows it.
  */
 declare function UnderlineTabs({ tabs, value, onValueChange, actions, className, }: {
     tabs: readonly UnderlineTab[];
@@ -1028,7 +1052,10 @@ interface SegmentedTabOption<T extends string = string> {
  *
  * With `collapseToSelect`, the strip becomes a `Select` below `md`. Both
  * controls drive the same state, so resizing mid-session can never leave the
- * two disagreeing about which option is chosen.
+ * two disagreeing about which option is chosen. The `Select` is at least
+ * 9.5rem and grows to fit a long option ("Action required"), up to the width
+ * it has. Without it, a strip wider than its container scrolls, as
+ * UnderlineTabs does.
  */
 declare function SegmentedTabs<T extends string>({ options, value, onValueChange, label, collapseToSelect, className, }: {
     options: readonly SegmentedTabOption<T>[];
@@ -1044,6 +1071,51 @@ declare function SegmentedTabs<T extends string>({ options, value, onValueChange
     collapseToSelect?: boolean;
     className?: string;
 }): React$1.JSX.Element;
+
+/**
+ * A row that scrolls sideways, with its scrollbar hidden and its edges faded
+ * on whichever side has more to see: a tab strip or a chip row wider than its
+ * container. Put these classes on the element, and render
+ * {@link SCROLL_FADE_CSS} once in a `<style>` beside it (flux ships no
+ * stylesheet of its own, so the rules travel with the component).
+ *
+ * Without the fade a cut-off item reads as the end of the row, and with the
+ * scrollbar hidden nothing else says it scrolls.
+ *
+ * The fade is all CSS: a scroll-driven animation (`animation-timeline:
+ * scroll()`) moves two registered custom properties, `--scroll-fade-start`
+ * and `--scroll-fade-end`, which the mask reads. A row that fits has no
+ * scroll range, so its timeline is inactive and both stay at their initial
+ * 0px: no fade, with no script measuring whether it overflows. It used to be a
+ * scroll listener plus a ResizeObserver on the row and every item.
+ *
+ * The row is always a scroll container, and a scroll container clips on both
+ * axes, so `p-1 -m-1` gives a focused item's 2px outline and 2px offset room
+ * inside the clip while leaving the row's layout where it was. The max width
+ * grows by the same 0.5rem, or the row would stop 0.5rem short.
+ *
+ * `scroll-px-7` (scroll-padding-inline: 28px, the fade width) makes the
+ * browser stop a focused or clicked item clear of the fade when it scrolls it
+ * into view, instead of at the very edge, half hidden under the fade.
+ *
+ * Support: Chrome 115+ and Safari 26+. Elsewhere the `@supports` guard leaves
+ * the mask off: the row still scrolls, without the fades.
+ */
+declare const SCROLL_FADE_X_CLASSES: string;
+/**
+ * The rules behind {@link SCROLL_FADE_X_CLASSES}. Render once per component
+ * that uses the classes: `<style>{SCROLL_FADE_CSS}</style>`. Repeats are
+ * harmless.
+ *
+ * Each end ramps over the first or last 28px of scroll rather than flipping
+ * at 1px, so the fade grows in as the row moves instead of snapping.
+ */
+declare const SCROLL_FADE_CSS = "\n@property --scroll-fade-start { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n@property --scroll-fade-end { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n@keyframes flux-scroll-fade-start { from { --scroll-fade-start: 0px; } to { --scroll-fade-start: 28px; } }\n@keyframes flux-scroll-fade-end { from { --scroll-fade-end: 28px; } to { --scroll-fade-end: 0px; } }\n@supports (animation-timeline: scroll()) {\n  .flux-scroll-fade-x {\n    mask-image: linear-gradient(to right, transparent, #000 var(--scroll-fade-start), #000 calc(100% - var(--scroll-fade-end)), transparent);\n    animation: flux-scroll-fade-start linear both, flux-scroll-fade-end linear both;\n    animation-timeline: scroll(self inline), scroll(self inline);\n    animation-range: 0px 28px, calc(100% - 28px) 100%;\n  }\n}\n";
+/**
+ * @deprecated The fade is CSS now (see {@link SCROLL_FADE_CSS}); this does
+ * nothing and stays only so existing imports keep compiling.
+ */
+declare function useScrollFade(_ref: RefObject<HTMLElement | null>, _size?: number): void;
 
 declare const Accordion: React$1.ForwardRefExoticComponent<(AccordionPrimitive.AccordionSingleProps | AccordionPrimitive.AccordionMultipleProps) & React$1.RefAttributes<HTMLDivElement>>;
 declare const AccordionItem: React$1.ForwardRefExoticComponent<Omit<AccordionPrimitive.AccordionItemProps & React$1.RefAttributes<HTMLDivElement>, "ref"> & React$1.RefAttributes<HTMLDivElement>>;
@@ -1902,6 +1974,16 @@ interface ColumnPreferences {
     order: string[];
     hidden: string[];
 }
+/**
+ * Where a saved arrangement is kept. `localStorage`'s own three methods, so an
+ * app with a hardened store (one that survives a private window or a full
+ * quota, say) hands that in instead.
+ */
+interface ColumnPreferenceStorage {
+    getItem: (key: string) => string | null;
+    setItem: (key: string, value: string) => void;
+    removeItem: (key: string) => void;
+}
 interface UseColumnPreferencesOptions {
     /**
      * `localStorage` key. Omit and the arrangement lives only for the session —
@@ -1910,6 +1992,10 @@ interface UseColumnPreferencesOptions {
      * no longer exist.
      */
     storageKey?: string;
+    /** Where `storageKey` is read and written. Defaults to `window.localStorage`. */
+    storage?: ColumnPreferenceStorage;
+    /** Columns hidden until the user says otherwise, and again after a reset. */
+    defaultHidden?: string[];
 }
 interface UseColumnPreferencesResult extends ColumnPreferences {
     setOrder: (order: string[]) => void;
@@ -1921,12 +2007,22 @@ interface UseColumnPreferencesResult extends ColumnPreferences {
 /**
  * Owns a grid's column arrangement, optionally persisted.
  *
- * `defaultOrder` is the source of truth for which columns exist: a stored order
- * is reconciled against it on every read, so a column added in a release shows
- * up for someone who saved an arrangement before it existed, and a removed one
- * disappears instead of leaving a hole.
+ * `defaultOrder` is the source of truth for which columns exist *now*. The
+ * saved arrangement is reconciled against it on every render, so a column
+ * added in a release shows up for someone who saved before it existed, a
+ * removed one disappears instead of leaving a hole, and a grid whose columns
+ * change at runtime (they come from the response, or differ by tab) can pass
+ * a different list without losing anything:
+ *
+ * - A saved key the current list lacks is left out of `order` and `hidden`
+ *   but kept in storage, so a column that comes and goes between responses
+ *   keeps its place and its visibility.
+ * - A current key the save never mentions takes its default: hidden when it
+ *   is in `defaultHidden`, otherwise shown, in its declared place. A save
+ *   with a hidden list but no order names every column it hides, so nothing
+ *   in it is undecided.
  */
-declare function useColumnPreferences(defaultOrder: string[], { storageKey }?: UseColumnPreferencesOptions): UseColumnPreferencesResult;
+declare function useColumnPreferences(defaultOrder: string[], { storageKey, storage, defaultHidden, }?: UseColumnPreferencesOptions): UseColumnPreferencesResult;
 /**
  * Applies a saved arrangement to a built column list.
  *
@@ -1956,6 +2052,16 @@ interface PageHeaderProps {
     actions?: ReactNode;
     className?: string;
 }
+/**
+ * The page's title row: title and subtitle on the left, actions on the right.
+ *
+ * From lg up it is one row, as it always was. Narrower, one row squeezed the
+ * title to a word per line and pushed the actions past the right edge, so:
+ * below sm the actions go under the title; from sm to lg the row wraps as a
+ * whole, the actions moving under the title as one row when they don't fit
+ * beside it. Below lg the actions wrap too, including a group a page wraps in
+ * its own flex row (a common way to pass several actions).
+ */
 declare function PageHeader({ title, titleAriaLabel, subtitle, actions, className }: PageHeaderProps): React$1.JSX.Element;
 
 type CodeProps = HTMLAttributes<HTMLElement>;
@@ -2220,6 +2326,15 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     size?: "xs" | "sm" | "md" | "lg" | "xl";
     isLoading?: boolean;
     rounded?: "sm" | "md" | "lg" | "full";
+    /**
+     * The hover and focus tooltip, a flux `Tooltip`. Defaults to the
+     * `aria-label`; pass richer content here, or `false` for none (a button whose
+     * meaning is already on screen). A disabled button fires no pointer events,
+     * so it shows none either. Shown on hover and on keyboard focus, not on focus
+     * moved there by code: a Drawer or Dialog focuses its first button (usually
+     * Close) as it opens, which otherwise popped "Close" up on every open.
+     */
+    tooltip?: ReactNode | false;
 }
 declare const IconButton: React$1.ForwardRefExoticComponent<IconButtonProps & React$1.RefAttributes<HTMLButtonElement>>;
 
@@ -2704,6 +2819,12 @@ declare function AddFilterMenu({ chipKey, filters, visibleKeys, onAddFilter, onR
  *
  * Wraps its chips in a {@link FilterChipGroup}, so a toolbar built with it gets
  * the one-open-at-a-time behaviour without opting in.
+ *
+ * Below sm the actions move to their own line under the filters. Kept beside
+ * them on a phone, the actions (often Refresh, Columns and Report, about
+ * 280px) left the filters about 70px: the search shrank to a stub and every
+ * chip wrapped onto its own line. There the search also spans the full width,
+ * and the actions line does too, so its buttons wrap inside it.
  */
 declare function FilterToolbar({ search, chips, actions, className, }: {
     search?: ReactNode;
@@ -2874,4 +2995,5 @@ declare function formatWeekdayDate(value: string | number | Date | null | undefi
 /** `Jan 2026` — a month key (`YYYY-MM`) as a label. */
 declare function formatMonthLabel(monthKey: string): string;
 
-export { Accordion, AccordionContent, AccordionItem, AccordionTrigger, type AddFilterDefinition, AddFilterMenu, type AddFilterMenuProps, Alert, AlertDescription, type AlertProps, AlertTitle, Avatar, AvatarFallback, AvatarGroup, type AvatarGroupItem, type AvatarGroupProps, AvatarImage, AvatarTag, type AvatarTagProps, type AvatarTagSize, Badge, type BadgeProps, type BadgeTrailIcon, type BadgeVariant, Banner, type BannerProps, Blanket, type BlanketProps, Box, type BoxProps, Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator, type Breakpoint, Button, ButtonGroup, type ButtonGroupProps, type ButtonProps, COPY_BUTTON_COPIED_CLASSES, COUNTRIES, Calendar, CalendarDateFilterChip, type CalendarDateFilterChipProps, type CalendarDatePreset, type CalendarDateValue, CalendarDayButton, type CalendarProps, type CalendarRange, Callout, CalloutIcon, type CalloutProps, CalloutText, CalloutTitle, type CalloutVariant, Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, ChartSkeleton, Checkbox, type CheckboxProps, CheckboxSelect, type CheckboxSelectOption, type CheckboxSelectProps, CheckboxTree, type CheckboxTreeNode, type CheckboxTreeProps, Code, CodeBlock, type CodeBlockProps, type CodeProps, type Column, ColumnManager, type ColumnManagerProps, type ColumnPreferences, Command, CommandEmpty, type CommandEmptyProps, CommandGroup, type CommandGroupProps, CommandInput, type CommandInputProps, CommandItem, type CommandItemProps, CommandList, type CommandListProps, type CommandProps, CommandSeparator, type CommandSeparatorProps, CommandShortcut, type CommandShortcutProps, CopyButton, type CopyButtonProps, CopyableCell, type CopyableCellProps, type Country, CountrySelect, type CountrySelectProps, CurrencyAmountInput, DAYS_SHORT, DEFAULT_RANGE_FROM_TIME, DEFAULT_RANGE_TO_TIME, DataCardList, type DataCardListProps, DataTable, DataTableCard, type DataTableCardProps, type DataTableDensity, type DataTableExpandable, type DataTableFooterSummary, type DataTableHeaderStyle, type DataTablePagination, type DataTableSortState, type DataTableSorting, type DatePickMode, DatePicker, type DatePickerTimeOptions, DateRangeFilterChip, type DateRangeFilterChipProps, type DateRangeValue, Dialog, DialogClose, DialogContent, DialogDescription, DialogPortal, DialogTitle, DialogTrigger, Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, EMPTY_DATE, EMPTY_RELATIVE_RANGE, EmptyState, Field, type FieldConfig, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSeparator, FieldSet, FieldTitle, type FieldsConfig, FilterChip, FilterChipActions, FilterChipClearButton, type FilterChipControl, FilterChipGroup, FilterChipLabelTrigger, type FilterChipOption, FilterChipShell, FilterToolbar, type FilterableOption, Flag, type FlagAction, FlagGroup, type FlagGroupPosition, type FlagGroupProps, type FlagProps, type FlagVariant, Flex, type FlexAlign, type FlexDirection, type FlexJustify, type FlexProps, type FlexWrap, Form, FormControl, FormDescription, FormError, type FormErrors, FormField, type FormFieldProps, FormItem, FormLabel, type FormProps, type FormValues, Grid, type GridCols, type GridFlow, type GridProps, Heading, type HeadingProps, Hide, type HideProps, IconButton, type IconButtonProps, Inline, InlineDialog, InlineDialogContent, type InlineDialogContentProps, type InlineDialogProps, InlineDialogTrigger, InlineEdit, type InlineEditProps, type InlineProps, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Label, type LayoutSpacing, Link, type LinkProps, Lozenge, type LozengeProps, MONTHS_SHORT, type ManagedColumn, Menu, MenuDivider, MenuItem, type MenuItemProps, type MenuProps, MenuSection, type MenuSectionProps, MetricText, type MetricTextProps, type MonthRange, MonthRangeFilterChip, NumberRangeFilterChip, type NumberRangeFilterChipProps, type NumberRangeValue, type OptionFilter, OtpInput, type OtpInputProps, PageHeader, Pagination, PaginationContent, type PaginationContentProps, PaginationEllipsis, type PaginationEllipsisProps, PaginationItem, type PaginationItemProps, PaginationLink, type PaginationLinkProps, PaginationNext, type PaginationNextProps, PaginationPrevious, type PaginationPreviousProps, type PaginationProps, PasswordInput, type PasswordInputProps, Popover, PopoverAnchor, PopoverContent, PopoverTrigger, Progress, ProgressIndicator, type ProgressIndicatorProps, type ProgressProps, ProgressTracker, type ProgressTrackerProps, type ProgressTrackerStep, RadioGroup, RadioGroupItem, type RadioGroupItemProps, type RegisterResult, type RelativeRangeValue, type ResponsiveCols, RotatingSearchInput, type RotatingSearchInputProps, ScrollArea, ScrollBar, ScrollLockTakeover, SectionMessage, SectionMessageActions, SectionMessageContent, type SectionMessageProps, SectionMessageTitle, type SectionMessageVariant, SegmentedControl, type SegmentedControlOption, type SegmentedControlProps, type SegmentedTabOption, SegmentedTabs, Select, SelectContent, SelectFilterChip, type SelectFilterChipProps, SelectGroup, SelectItem, SelectLabel, SelectScrollDownButton, SelectScrollUpButton, SelectSeparator, SelectTrigger, type SelectTriggerSize, SelectValue, Separator, Shimmer, Show, type ShowProps, SideNav, SideNavFooter, SideNavHeader, SideNavItem, type SideNavItemProps, type SideNavProps, SideNavSection, SingleSelect, SingleSelectFilterChip, type SingleSelectFilterChipProps, type SingleSelectOption, type SingleSelectProps, Slider, type SliderProps, type SortOrder, Spinner, type SpinnerProps, SplitButton, SplitButtonItem, type SplitButtonItemProps, type SplitButtonProps, Spotlight, SpotlightCard, type SpotlightCardProps, type SpotlightProps, type SpotlightStep, Stack, type StackProps, StatCardSkeleton, StatusBadge, type StatusBadgeProps, Switch, type SwitchProps, TableRowSkeleton, TableToolbarActions, Tabs, TabsContent, TabsList, TabsTrigger, Tag, TagGroup, type TagGroupProps, type TagProps, Text, TextFilterChip, type TextFilterChipProps, type TextProps, Textarea, TimePicker, type TimePickerProps, Toaster, ToolbarButton, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, type UnderlineTab, UnderlineTabs, type UseBreakpointReturn, type UseColumnPreferencesOptions, type UseColumnPreferencesResult, type UseFlagGroupReturn, type UseFormReturn, type UseSpotlightReturn, type ValidatorRule, VisuallyHidden, type VisuallyHiddenProps, applyColumnPreferences, cn, defaultOptionFilter, elevation, formatDateOnly, formatDateStamp, formatDateTime, formatMonthLabel, formatTime, formatTimeStamp, formatTimestamp, formatWeekdayDate, frozenColumn, getCheckboxTreeBranchKeys, hasRelativeRange, isScrollLocked, parseApiDate, relativeRangeToMillis, useBreakpoint, useColumnPreferences, useFilterChipState, useFlagGroup, useForm, useSpotlight };
+export { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AddFilterMenu, Alert, AlertDescription, AlertTitle, Avatar, AvatarFallback, AvatarGroup, AvatarImage, AvatarTag, Badge, Banner, Blanket, Box, Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator, Button, ButtonGroup, COPY_BUTTON_COPIED_CLASSES, COUNTRIES, Calendar, CalendarDateFilterChip, CalendarDayButton, Callout, CalloutIcon, CalloutText, CalloutTitle, Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, ChartSkeleton, Checkbox, CheckboxSelect, CheckboxTree, Code, CodeBlock, ColumnManager, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut, CopyButton, CopyableCell, CountrySelect, CurrencyAmountInput, DAYS_SHORT, DEFAULT_RANGE_FROM_TIME, DEFAULT_RANGE_TO_TIME, DataCardList, DataTable, DataTableCard, DatePicker, DateRangeFilterChip, Dialog, DialogClose, DialogContent, DialogDescription, DialogPortal, DialogTitle, DialogTrigger, Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, EMPTY_DATE, EMPTY_RELATIVE_RANGE, EmptyState, Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSeparator, FieldSet, FieldTitle, FilterChip, FilterChipActions, FilterChipClearButton, FilterChipGroup, FilterChipLabelTrigger, FilterChipShell, FilterToolbar, Flag, FlagGroup, Flex, Form, FormControl, FormDescription, FormError, FormField, FormItem, FormLabel, Grid, Heading, Hide, IconButton, Inline, InlineDialog, InlineDialogContent, InlineDialogTrigger, InlineEdit, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Label, Link, Lozenge, MONTHS_SHORT, Menu, MenuDivider, MenuItem, MenuSection, MetricText, MonthRangeFilterChip, NumberRangeFilterChip, OtpInput, PageHeader, Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PasswordInput, Popover, PopoverAnchor, PopoverContent, PopoverTrigger, Progress, ProgressIndicator, ProgressTracker, RadioGroup, RadioGroupItem, RotatingSearchInput, SCROLL_FADE_CSS, SCROLL_FADE_X_CLASSES, ScrollArea, ScrollBar, ScrollLockTakeover, SectionMessage, SectionMessageActions, SectionMessageContent, SectionMessageTitle, SegmentedControl, SegmentedTabs, Select, SelectContent, SelectFilterChip, SelectGroup, SelectItem, SelectLabel, SelectScrollDownButton, SelectScrollUpButton, SelectSeparator, SelectTrigger, SelectValue, Separator, Shimmer, Show, SideNav, SideNavFooter, SideNavHeader, SideNavItem, SideNavSection, SingleSelect, SingleSelectFilterChip, Slider, Spinner, SplitButton, SplitButtonItem, Spotlight, SpotlightCard, Stack, StatCardSkeleton, StatusBadge, Switch, TableRowSkeleton, TableToolbarActions, Tabs, TabsContent, TabsList, TabsTrigger, Tag, TagGroup, Text, TextFilterChip, Textarea, TimePicker, Toaster, ToolbarButton, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, UnderlineTabs, VisuallyHidden, applyColumnPreferences, cn, defaultOptionFilter, elevation, formatDateOnly, formatDateStamp, formatDateTime, formatMonthLabel, formatTime, formatTimeStamp, formatTimestamp, formatWeekdayDate, frozenColumn, getCheckboxTreeBranchKeys, hasRelativeRange, isScrollLocked, parseApiDate, relativeRangeToMillis, useBreakpoint, useColumnPreferences, useFilterChipState, useFlagGroup, useForm, useScrollFade, useSpotlight };
+export type { AddFilterDefinition, AddFilterMenuProps, AlertProps, AvatarGroupItem, AvatarGroupProps, AvatarTagProps, AvatarTagSize, BadgeProps, BadgeTrailIcon, BadgeVariant, BannerProps, BlanketProps, BoxProps, Breakpoint, ButtonGroupProps, ButtonProps, CalendarDateFilterChipProps, CalendarDatePreset, CalendarDateValue, CalendarProps, CalendarRange, CalloutProps, CalloutVariant, CheckboxProps, CheckboxSelectOption, CheckboxSelectProps, CheckboxTreeNode, CheckboxTreeProps, CodeBlockProps, CodeProps, Column, ColumnManagerProps, ColumnPreferenceStorage, ColumnPreferences, CommandEmptyProps, CommandGroupProps, CommandInputProps, CommandItemProps, CommandListProps, CommandProps, CommandSeparatorProps, CommandShortcutProps, CopyButtonProps, CopyableCellProps, Country, CountrySelectProps, DataCardListProps, DataTableCardProps, DataTableDensity, DataTableExpandable, DataTableFooterSummary, DataTableHeaderStyle, DataTablePagination, DataTableSortState, DataTableSorting, DatePickMode, DatePickerTimeOptions, DateRangeFilterChipProps, DateRangeValue, FieldConfig, FieldsConfig, FilterChipControl, FilterChipOption, FilterableOption, FlagAction, FlagGroupPosition, FlagGroupProps, FlagProps, FlagVariant, FlexAlign, FlexDirection, FlexJustify, FlexProps, FlexWrap, FormErrors, FormFieldProps, FormProps, FormValues, GridCols, GridFlow, GridProps, HeadingProps, HideProps, IconButtonProps, InlineDialogContentProps, InlineDialogProps, InlineEditProps, InlineProps, LayoutSpacing, LinkProps, LozengeProps, ManagedColumn, MenuItemProps, MenuProps, MenuSectionProps, MetricTextProps, MonthRange, NumberRangeFilterChipProps, NumberRangeValue, OptionFilter, OtpInputProps, PaginationContentProps, PaginationEllipsisProps, PaginationItemProps, PaginationLinkProps, PaginationNextProps, PaginationPreviousProps, PaginationProps, PasswordInputProps, ProgressIndicatorProps, ProgressProps, ProgressTrackerProps, ProgressTrackerStep, RadioGroupItemProps, RegisterResult, RelativeRangeValue, ResponsiveCols, RotatingSearchInputProps, SectionMessageProps, SectionMessageVariant, SegmentedControlOption, SegmentedControlProps, SegmentedTabOption, SelectFilterChipProps, SelectTriggerSize, ShowProps, SideNavItemProps, SideNavProps, SingleSelectFilterChipProps, SingleSelectOption, SingleSelectProps, SliderProps, SortOrder, SpinnerProps, SplitButtonItemProps, SplitButtonProps, SpotlightCardProps, SpotlightProps, SpotlightStep, StackProps, StatusBadgeProps, SwitchProps, TagGroupProps, TagProps, TextFilterChipProps, TextProps, TextareaProps, TimePickerProps, UnderlineTab, UseBreakpointReturn, UseColumnPreferencesOptions, UseColumnPreferencesResult, UseFlagGroupReturn, UseFormReturn, UseSpotlightReturn, ValidatorRule, VisuallyHiddenProps };

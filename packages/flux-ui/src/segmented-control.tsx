@@ -31,8 +31,8 @@ export interface SegmentedControlProps<T extends string = string> {
 }
 
 const sizes = {
-  sm: { root: "h-7 p-0.5", item: "h-6 px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs" },
-  md: { root: "h-9 p-0.5", item: "h-8 px-3 text-xs max-md:h-10" },
+  sm: { root: "h-7 p-0.5 max-md:h-auto", item: "h-6 px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs" },
+  md: { root: "h-9 p-0.5 max-md:h-auto", item: "h-8 px-3 text-xs max-md:h-10" },
 };
 
 /**

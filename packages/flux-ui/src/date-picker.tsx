@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { RemoveScroll } from "react-remove-scroll";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { ChevronLeft, ChevronRight, ChevronDown, CalendarDays } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "./utils";
@@ -227,7 +226,9 @@ export function TimeColumn<T extends string | number>({
       </div>
       <div
         ref={ref}
-        className="overflow-y-auto"
+        // `contain`: a wheel that reaches the end of the column stops there
+        // rather than scrolling the page behind the open panel.
+        className="overflow-y-auto overscroll-contain"
         style={{ height, scrollbarWidth: "none", msOverflowStyle: "none" }}
       >
         {items.map((item) => {
@@ -282,17 +283,10 @@ export function DatePicker({ value, onChange, placeholder = "Select date", class
   const showSecond = timeOptions.showSecond ?? false;
 
   const [open,      setOpen]      = useState(false);
-  const [panelPos,  setPanelPos]  = useState({ top: 0, left: 0 });
   const [viewYear,  setViewYear]  = useState(parsed?.y  ?? today.getFullYear());
   const [viewMonth, setViewMonth] = useState(parsed?.m  ?? today.getMonth());
   const [yearMenu,  setYearMenu]  = useState(false);
   const [monthMenu, setMonthMenu] = useState(false);
-  const [mounted,   setMounted]   = useState(false);
-
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef   = useRef<HTMLDivElement>(null);
-
-  useEffect(() => { setMounted(true); }, []);
 
   /* Sync view when value changes */
   useEffect(() => {
@@ -303,53 +297,16 @@ export function DatePicker({ value, onChange, placeholder = "Select date", class
   /* ── Panel size, which the time columns widen ── */
   const columnCount = withTime ? (showSecond ? 3 : 2) + (use12Hours ? 1 : 0) : 0;
   const PANEL_W = CALENDAR_W + columnCount * TIME_COL_W;
-  // Calendar body, plus the footer that only exists when a time is shown.
-  const PANEL_H = withTime ? 392 : 340;
-
-  /* Compute fixed position from trigger rect */
-  function openPanel() {
-    if (!triggerRef.current) return;
-    const trigger = triggerRef.current;
-    const vw     = window.innerWidth;
-    const vh     = window.innerHeight;
-
-    // Scroll trigger into view so panel can appear next to it (avoids panel far from input in scrollable forms)
-    trigger.scrollIntoView({ block: "center", behavior: "auto" });
-
-    requestAnimationFrame(() => {
-      if (!triggerRef.current) return;
-      const rect = triggerRef.current.getBoundingClientRect();
-
-      // Horizontal: align left edge, clamp so it doesn't go off screen
-      let left = rect.left;
-      if (left + PANEL_W > vw - 8) left = vw - PANEL_W - 8;
-      if (left < 8) left = 8;
-
-      // Vertical: prefer below trigger; if not enough room open above
-      let top = rect.bottom + 6;
-      if (top + PANEL_H > vh - 8) top = rect.top - PANEL_H - 6;
-      if (top < 8) top = 8;
-
-      setPanelPos({ top, left });
-      setOpen(true);
-    });
-  }
-
+  /*
+    Placement, flipping, following the trigger on scroll, outside click and
+    Escape all come from Radix Popover (floating-ui underneath), like every
+    other flux picker. It used to be measured once on open and pinned with
+    `position: fixed`, which drifted from the trigger if the page moved and
+    used a guessed panel height to decide when to open upwards.
+  */
   function closePanel() {
     setOpen(false); setYearMenu(false); setMonthMenu(false);
   }
-
-  /* Close on outside click */
-  useEffect(() => {
-    if (!open) return;
-    function handler(e: MouseEvent) {
-      const inTrigger = triggerRef.current?.contains(e.target as Node);
-      const inPanel   = panelRef.current?.contains(e.target as Node);
-      if (!inTrigger && !inPanel) closePanel();
-    }
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
 
   /* Navigation */
   function prevMonth() {
@@ -491,7 +448,7 @@ export function DatePicker({ value, onChange, placeholder = "Select date", class
                 <motion.div
                   initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.12 }}
-                  className={`absolute top-full left-0 z-[10000] mt-1 max-h-[220px] min-w-[130px] overflow-y-auto rounded-xl border border-border bg-popover py-1 ${elevation.popover}`}
+                  className={`absolute top-full left-0 z-[10000] mt-1 max-h-[220px] min-w-[130px] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover py-1 ${elevation.popover}`}
                 >
                   {MONTHS.map((mn, mi) => (
                     <button type="button" key={mn} onClick={() => { setViewMonth(mi); setMonthMenu(false); }}
@@ -518,7 +475,7 @@ export function DatePicker({ value, onChange, placeholder = "Select date", class
                 <motion.div
                   initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.12 }}
-                  className={`absolute top-full left-0 z-[10000] mt-1 max-h-[200px] min-w-[90px] overflow-y-auto rounded-xl border border-border bg-popover py-1 ${elevation.popover}`}
+                  className={`absolute top-full left-0 z-[10000] mt-1 max-h-[200px] min-w-[90px] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover py-1 ${elevation.popover}`}
                 >
                   {years.map(yr => (
                     <button type="button" key={yr} onClick={() => { setViewYear(yr); setYearMenu(false); }}
@@ -630,57 +587,56 @@ export function DatePicker({ value, onChange, placeholder = "Select date", class
   );
 
   /* ── Calendar panel (portalled) ── */
+  /*
+    `forceMount` on the portal and content hands mounting to
+    `AnimatePresence`, so the panel keeps its framer-motion exit instead of
+    being removed the instant Radix closes it.
+  */
   const panel = (
     <AnimatePresence>
       {open && (
-        <motion.div
-          ref={panelRef}
-          initial={{ opacity: 0, scale: 0.97, y: -6 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.97, y: -6 }}
-          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          className={cn(
-            "isolate rounded-2xl border border-border bg-popover text-popover-foreground select-none dark:shadow-black/40",
-            elevation.popover
-          )}
-          style={{
-            position:        "fixed",
-            top:             panelPos.top,
-            left:            panelPos.left,
-            width:           PANEL_W,
-            zIndex:          20000,
-            // A modal Radix Dialog sets `pointer-events: none` on <body> while
-            // it is open, and this panel is portaled to <body> — so without
-            // this every click on a day landed on nothing and the calendar
-            // looked frozen inside a Dialog or Drawer. Hit-testing is
-            // per-element, so re-enabling it here is enough; the page behind
-            // the dialog stays inert. The click still reaches the dialog's
-            // DismissableLayer through React's portal event propagation, so it
-            // is treated as inside and does not dismiss the dialog.
-            pointerEvents:   "auto",
-            backgroundColor: "var(--popover)",
-            boxShadow:       "0 16px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.07)",
-          }}
-        >
-          {/* The time columns are the only scrollable region this panel has, and
-              a portalled node is neither the lock container nor a shard of a
-              modal Dialog's `RemoveScroll` — so react-remove-scroll would
-              `preventDefault()` every wheel event over them and leave only the
-              rows already on screen reachable. Taking the top of the lock stack
-              hands scrolling back, the same way TimePicker and Radix `Select`
-              do. Mounted only with a time panel: the date-only panel has
-              nothing to scroll and should not lock the page. */}
-          {/* The takeover sits inside the `open &&` branch, not around the
-              portal: `AnimatePresence` is always mounted, so wrapping it held a
-              lock over an empty subtree for as long as the trigger existed, and
-              every wheel event over the Dialog or Drawer body was cancelled —
-              the whole drawer stopped scrolling the moment it contained a
-              DatePicker. Mounted here it reads the lock state at open, which is
-              what `ScrollLockTakeover` assumes. */}
+        <PopoverPrimitive.Portal forceMount>
+          {/* Inside a modal Dialog or Drawer the time columns and the
+              year/month lists must still take the wheel: the takeover pushes
+              this panel's own scroll lock over the dialog's. A no-op on a
+              plain page. See `scroll-lock.tsx`. */}
           <ScrollLockTakeover>
-            {withTime ? <RemoveScroll allowPinchZoom>{body}</RemoveScroll> : body}
+            <PopoverPrimitive.Content
+              forceMount
+              asChild
+              side="bottom"
+              align="start"
+              sideOffset={6}
+              collisionPadding={8}
+              // Focus stays on the trigger, as it did before the panel was a
+              // Radix popover; Escape and outside clicks still close it.
+              onOpenAutoFocus={(e) => e.preventDefault()}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.97, y: -6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: -6 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                className={cn(
+                  "isolate rounded-2xl border border-border bg-popover text-popover-foreground select-none outline-none dark:shadow-black/40",
+                  elevation.popover
+                )}
+                style={{
+                  width:           PANEL_W,
+                  zIndex:          20000,
+                  // A modal Radix Dialog sets `pointer-events: none` on <body>;
+                  // Radix re-enables it on layers above the dialog, and this
+                  // keeps it explicit for the panel either way.
+                  pointerEvents:   "auto",
+                  backgroundColor: "var(--popover)",
+                  boxShadow:       "0 16px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.07)",
+                }}
+              >
+                {body}
+              </motion.div>
+            </PopoverPrimitive.Content>
           </ScrollLockTakeover>
-        </motion.div>
+        </PopoverPrimitive.Portal>
       )}
     </AnimatePresence>
   );
@@ -689,11 +645,11 @@ export function DatePicker({ value, onChange, placeholder = "Select date", class
     <div className={cn("relative", className)}>
       {label && <p className="mb-2 text-sm font-medium text-foreground">{label}</p>}
 
+      <PopoverPrimitive.Root open={open} onOpenChange={(next) => (next ? setOpen(true) : closePanel())}>
       {/* Trigger */}
+      <PopoverPrimitive.Trigger asChild>
       <button
-        ref={triggerRef}
         type="button"
-        onClick={() => open ? closePanel() : openPanel()}
         className={cn(
           // Same box as Input and Select (h-11, rounded-lg, px-4), so a date
           // field sitting beside a text field lines up with it. It was h-12 /
@@ -709,12 +665,10 @@ export function DatePicker({ value, onChange, placeholder = "Select date", class
         </span>
         <ChevronDown className={cn("size-[1.125rem] shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
+      </PopoverPrimitive.Trigger>
 
-      {/* Portal. The panel takes over the scroll lock when it opens inside a
-          Dialog or Drawer — without it the year/month lists and the time
-          columns cannot be scrolled with the wheel. See `scroll-lock.tsx`, and
-          the note on the takeover inside `panel` for why it is not here. */}
-      {mounted && createPortal(panel, document.body)}
+      {panel}
+      </PopoverPrimitive.Root>
     </div>
   );
 }

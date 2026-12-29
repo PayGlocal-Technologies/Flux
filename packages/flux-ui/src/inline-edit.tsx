@@ -32,7 +32,6 @@ const InlineEdit = React.forwardRef<HTMLDivElement, InlineEditProps>(
   ) => {
     const [editing, setEditing] = React.useState(false);
     const [draft, setDraft] = React.useState(value);
-    const [hovered, setHovered] = React.useState(false);
     const inputRef = React.useRef<HTMLInputElement & HTMLTextAreaElement>(null);
 
     React.useEffect(() => {
@@ -173,8 +172,6 @@ const InlineEdit = React.forwardRef<HTMLDivElement, InlineEditProps>(
             role="button"
             tabIndex={disabled ? -1 : 0}
             aria-label={value || placeholder}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
             onClick={startEditing}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -183,7 +180,7 @@ const InlineEdit = React.forwardRef<HTMLDivElement, InlineEditProps>(
               }
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[15px] leading-tight",
+              "group/inline-edit inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[15px] leading-tight",
               "transition-colors duration-pg-fast ease-pg-standard",
               !disabled && "hover:bg-muted cursor-text",
               disabled && "cursor-not-allowed opacity-50",
@@ -197,7 +194,9 @@ const InlineEdit = React.forwardRef<HTMLDivElement, InlineEditProps>(
               <Pencil
                 className={cn(
                   "size-3.5 shrink-0 text-muted-foreground transition-opacity duration-pg-fast ease-pg-standard",
-                  hovered ? "opacity-100" : "opacity-0"
+                  // Shown on hover and on keyboard focus, both from CSS. A
+                  // tabbed-to field used to give no sign it could be edited.
+                  "opacity-0 group-hover/inline-edit:opacity-100 group-focus-visible/inline-edit:opacity-100"
                 )}
                 aria-hidden
               />

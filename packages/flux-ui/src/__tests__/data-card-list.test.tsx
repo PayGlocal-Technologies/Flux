@@ -17,6 +17,24 @@ describe("DataCardList", () => {
     );
     expect(screen.getAllByText(/^Row /).length).toBe(10);
     expect(screen.getByText(/Page 1 of 3/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText("Next"));
+    expect(screen.getByText(/Page 2 of 3/)).toBeTruthy();
+    expect(screen.getByText("Row 10")).toBeTruthy();
+    fireEvent.click(screen.getByText("Next"));
+    expect(screen.getAllByText(/^Row /).length).toBe(5);
+    fireEvent.click(screen.getByText("Prev"));
+    expect(screen.getByText(/Page 2 of 3/)).toBeTruthy();
+  });
+
+  it("steps back to the last page when client-mode rows shrink under it", () => {
+    const props = { rowKey: (r: { id: string }) => r.id, renderCard: card, pagination: { mode: "client" as const, pageSize: 10 } };
+    const { rerender } = render(<DataCardList rows={rows} {...props} />);
+    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByText("Next"));
+    rerender(<DataCardList rows={rows.slice(0, 12)} {...props} />);
+    expect(screen.getByText(/Page 2 of 2/)).toBeTruthy();
+    expect(screen.getAllByText(/^Row /).length).toBe(2);
   });
 
   it("does NOT slice in page mode — the caller sent this page", () => {

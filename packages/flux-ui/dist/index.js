@@ -974,13 +974,26 @@ SingleSelect.displayName = "SingleSelect";
 // src/textarea.tsx
 import * as React8 from "react";
 import { jsx as jsx10 } from "react/jsx-runtime";
+var BLOCK_CHROME = "1.5rem + 2px";
+var rowsHeight = (rows) => `calc(${rows} * 1lh + ${BLOCK_CHROME})`;
+function autoResizeStyle(autoResize, minRows, maxRows) {
+  if (!autoResize) return void 0;
+  return {
+    // Not in every React CSSProperties version yet, hence the cast.
+    ...{ fieldSizing: "content" },
+    minHeight: rowsHeight(minRows),
+    ...maxRows === void 0 ? {} : { maxHeight: rowsHeight(maxRows) }
+  };
+}
 var Textarea = React8.forwardRef(
-  ({ className, ...props }, ref) => {
+  ({ className, style, autoResize = false, minRows = 3, maxRows, ...props }, ref) => {
     return /* @__PURE__ */ jsx10(
       "textarea",
       {
         className: cn(
-          "flex min-h-[5.5rem] w-full rounded-lg border border-border bg-card px-4 py-3 text-[15px] leading-relaxed transition-colors",
+          "flex w-full rounded-lg border border-border bg-card px-4 py-3 text-[15px] leading-relaxed transition-colors",
+          // The fixed floor would fight minRows; a dragged height would fight the content.
+          autoResize ? "resize-none" : "min-h-[5.5rem]",
           elevation.field,
           "placeholder:text-muted-foreground",
           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
@@ -988,6 +1001,7 @@ var Textarea = React8.forwardRef(
           "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
           className
         ),
+        style: autoResize ? { ...autoResizeStyle(true, minRows, maxRows), ...style } : style,
         ref,
         ...props
       }
@@ -1295,8 +1309,8 @@ function CheckboxTree({
 import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
 import { jsx as jsx15 } from "react/jsx-runtime";
 var sizes = {
-  sm: { root: "h-7 p-0.5", item: "h-6 px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs" },
-  md: { root: "h-9 p-0.5", item: "h-8 px-3 text-xs max-md:h-10" }
+  sm: { root: "h-7 p-0.5 max-md:h-auto", item: "h-6 px-2 text-[11px] max-md:h-10 max-md:px-3 max-md:text-xs" },
+  md: { root: "h-9 p-0.5 max-md:h-auto", item: "h-8 px-3 text-xs max-md:h-10" }
 };
 function SegmentedControl({
   options,
@@ -3099,7 +3113,7 @@ var sideClasses = {
   top: "inset-x-0 top-0 w-full border-b rounded-b-2xl data-[state=open]:slide-in-from-top data-[state=closed]:slide-out-to-top",
   bottom: "inset-x-0 bottom-0 w-full border-t rounded-t-2xl max-h-[85vh] data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom"
 };
-var DrawerContent = React26.forwardRef(({ className, children, ...props }, ref) => {
+var DrawerContent = React26.forwardRef(({ className, children, onOpenAutoFocus, ...props }, ref) => {
   const { side } = React26.useContext(DrawerContext);
   return /* @__PURE__ */ jsxs20(DialogPrimitive2.Portal, { children: [
     /* @__PURE__ */ jsx36(DrawerOverlay, {}),
@@ -3107,7 +3121,13 @@ var DrawerContent = React26.forwardRef(({ className, children, ...props }, ref) 
       DialogPrimitive2.Content,
       {
         ref,
-        className: cn(elevation.drawer, "fixed z-50 flex flex-col bg-card border-border transition-all duration-pg-normal ease-pg-standard data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200", sideClasses[side], className),
+        className: cn(elevation.drawer, "fixed z-50 flex flex-col bg-card border-border transition-all duration-pg-normal ease-pg-standard data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200", sideClasses[side], "outline-none", className),
+        onOpenAutoFocus: (event) => {
+          onOpenAutoFocus?.(event);
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          event.currentTarget.focus();
+        },
         ...props,
         children: [
           children,
@@ -3593,7 +3613,30 @@ var TabsContent = React32.forwardRef(({ className, ...props }, ref) => /* @__PUR
 TabsContent.displayName = TabsPrimitive.Content.displayName;
 
 // src/tab-presets.tsx
-import { useEffect as useEffect2, useRef as useRef4, useState as useState9 } from "react";
+import { useEffect as useEffect2, useId as useId2, useRef as useRef4 } from "react";
+
+// src/scroll-fade.ts
+var SCROLL_FADE_X_CLASSES = "flux-scroll-fade-x overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-1 -m-1 max-w-[calc(100%+0.5rem)] scroll-px-7";
+var SCROLL_FADE_SIZE = 28;
+var SIZE = SCROLL_FADE_SIZE;
+var SCROLL_FADE_CSS = `
+@property --scroll-fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --scroll-fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes flux-scroll-fade-start { from { --scroll-fade-start: 0px; } to { --scroll-fade-start: ${SIZE}px; } }
+@keyframes flux-scroll-fade-end { from { --scroll-fade-end: ${SIZE}px; } to { --scroll-fade-end: 0px; } }
+@supports (animation-timeline: scroll()) {
+  .flux-scroll-fade-x {
+    mask-image: linear-gradient(to right, transparent, #000 var(--scroll-fade-start), #000 calc(100% - var(--scroll-fade-end)), transparent);
+    animation: flux-scroll-fade-start linear both, flux-scroll-fade-end linear both;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range: 0px ${SIZE}px, calc(100% - ${SIZE}px) 100%;
+  }
+}
+`;
+function useScrollFade(_ref, _size = SIZE) {
+}
+
+// src/tab-presets.tsx
 import { Fragment as Fragment7, jsx as jsx44, jsxs as jsxs25 } from "react/jsx-runtime";
 function UnderlineTabs({
   tabs,
@@ -3603,55 +3646,67 @@ function UnderlineTabs({
   className
 }) {
   const tabRefs = useRef4({});
-  const [indicator, setIndicator] = useState9(null);
+  const listRef = useRef4(null);
+  const anchorName = `--flux-tab-${useId2().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   useEffect2(() => {
     const el = tabRefs.current[value];
-    if (!el) return;
-    const measure = () => {
-      const next = { left: el.offsetLeft, width: el.offsetWidth };
-      setIndicator(
-        (prev) => prev && prev.left === next.left && prev.width === next.width ? prev : next
-      );
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    if (el.parentElement) observer.observe(el.parentElement);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
+    const list = listRef.current;
+    if (!el || !list || list.scrollWidth <= list.clientWidth) return;
+    const start = el.offsetLeft;
+    const end = start + el.offsetWidth;
+    if (start < list.scrollLeft + SCROLL_FADE_SIZE || end > list.scrollLeft + list.clientWidth - SCROLL_FADE_SIZE) {
+      list.scrollLeft = Math.max(0, start - 24);
+    }
   }, [value]);
-  return /* @__PURE__ */ jsx44(Tabs, { value, onValueChange, className, children: /* @__PURE__ */ jsxs25("div", { className: "flex flex-wrap items-center justify-between gap-3", children: [
-    /* @__PURE__ */ jsxs25(TabsList, { className: "relative h-auto justify-start gap-5 rounded-none border-0 bg-transparent p-0", children: [
-      tabs.map((tab) => /* @__PURE__ */ jsx44(
-        TabsTrigger,
+  return /* @__PURE__ */ jsxs25(Tabs, { value, onValueChange, className, children: [
+    /* @__PURE__ */ jsx44("style", { children: SCROLL_FADE_CSS + UNDERLINE_INDICATOR_CSS }),
+    /* @__PURE__ */ jsxs25("div", { className: "flex flex-wrap items-center justify-between gap-3", children: [
+      /* @__PURE__ */ jsxs25(
+        TabsList,
         {
-          ref: (el) => {
-            tabRefs.current[tab.value] = el;
-          },
-          value: tab.value,
-          className: "h-auto rounded-none px-0 py-2.5 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none",
-          children: tab.label
-        },
-        tab.value
-      )),
-      /* @__PURE__ */ jsx44(
-        "span",
-        {
-          "aria-hidden": true,
-          className: "absolute bottom-0 h-0.5 bg-primary transition-all duration-200 ease-out",
-          style: {
-            left: indicator?.left ?? 0,
-            width: indicator?.width ?? 0,
-            opacity: indicator ? 1 : 0
-          }
+          ref: listRef,
+          className: cn(
+            "relative h-auto max-w-full min-w-0 justify-start gap-5 rounded-none border-0 bg-transparent p-0",
+            SCROLL_FADE_X_CLASSES
+          ),
+          children: [
+            tabs.map((tab) => /* @__PURE__ */ jsx44(
+              TabsTrigger,
+              {
+                ref: (el) => {
+                  tabRefs.current[tab.value] = el;
+                },
+                value: tab.value,
+                style: tab.value === value ? { anchorName } : void 0,
+                className: "flux-underline-tab h-auto shrink-0 rounded-none px-0 py-2.5 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none",
+                children: tab.label
+              },
+              tab.value
+            )),
+            /* @__PURE__ */ jsx44(
+              "span",
+              {
+                "aria-hidden": true,
+                className: "flux-underline-indicator absolute h-0.5 bg-primary transition-all duration-200 ease-out",
+                style: { positionAnchor: anchorName }
+              }
+            )
+          ]
         }
-      )
-    ] }),
-    actions ? /* @__PURE__ */ jsx44("div", { className: "flex shrink-0 items-center gap-2", children: actions }) : null
-  ] }) });
+      ),
+      actions ? /* @__PURE__ */ jsx44("div", { className: "flex shrink-0 items-center gap-2", children: actions }) : null
+    ] })
+  ] });
 }
+var UNDERLINE_INDICATOR_CSS = `
+@supports (anchor-name: --a) {
+  .flux-underline-indicator { left: anchor(left); bottom: anchor(bottom); width: anchor-size(width); }
+}
+@supports not (anchor-name: --a) {
+  .flux-underline-indicator { display: none; }
+  .flux-underline-tab[data-state="active"] { box-shadow: inset 0 -2px 0 var(--primary); }
+}
+`;
 function SegmentedTabs({
   options,
   value,
@@ -3661,6 +3716,7 @@ function SegmentedTabs({
   className
 }) {
   return /* @__PURE__ */ jsxs25(Fragment7, { children: [
+    /* @__PURE__ */ jsx44("style", { children: SCROLL_FADE_CSS }),
     /* @__PURE__ */ jsx44(
       Tabs,
       {
@@ -3671,12 +3727,15 @@ function SegmentedTabs({
           TabsList,
           {
             "aria-label": label,
-            className: "h-auto gap-4 rounded-none border-0 bg-transparent p-0",
+            className: cn(
+              "h-auto max-w-full min-w-0 justify-start gap-4 rounded-none border-0 bg-transparent p-0",
+              SCROLL_FADE_X_CLASSES
+            ),
             children: options.map((option) => /* @__PURE__ */ jsx44(
               TabsTrigger,
               {
                 value: option.value,
-                className: "h-auto rounded-none border-b-2 border-transparent px-0 py-1 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none",
+                className: "h-auto shrink-0 rounded-none border-b-2 border-transparent px-0 py-1 text-[13px] font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none",
                 children: option.label
               },
               option.value
@@ -3686,7 +3745,7 @@ function SegmentedTabs({
       }
     ),
     collapseToSelect ? /* @__PURE__ */ jsxs25(Select, { value, onValueChange: (next) => onValueChange(next), children: [
-      /* @__PURE__ */ jsx44(SelectTrigger, { className: "h-8 w-[9.5rem] md:hidden", "aria-label": label, children: /* @__PURE__ */ jsx44(SelectValue, {}) }),
+      /* @__PURE__ */ jsx44(SelectTrigger, { className: "h-8 w-auto max-w-full min-w-[9.5rem] md:hidden", "aria-label": label, children: /* @__PURE__ */ jsx44(SelectValue, {}) }),
       /* @__PURE__ */ jsx44(SelectContent, { children: options.map((option) => /* @__PURE__ */ jsx44(SelectItem, { value: option.value, children: option.label }, option.value)) })
     ] }) : null
   ] });
@@ -4157,7 +4216,7 @@ import {
   ChevronRight as ChevronRight6,
   ChevronsUpDown
 } from "lucide-react";
-import { useCallback as useCallback2, useEffect as useEffect3, useMemo as useMemo6, useRef as useRef5, useState as useState10 } from "react";
+import { useCallback as useCallback2, useEffect as useEffect3, useMemo as useMemo6, useRef as useRef5, useState as useState9 } from "react";
 import { Fragment as Fragment9, jsx as jsx52, jsxs as jsxs32 } from "react/jsx-runtime";
 function getPageRange(current, total) {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -4194,13 +4253,16 @@ function normalizePagination(pagination, rowsHeld, internalPage) {
   };
   if (pagination.mode === "client") {
     const pageSize = pagination.pageSize ?? 10;
+    const totalPages = Math.max(1, Math.ceil(rowsHeld / pageSize));
     return {
       ...shared,
       sliceLocally: true,
-      page: internalPage,
+      // Clamped: rows filtered away under a later page would otherwise leave
+      // an empty page with no pager to step back from it.
+      page: Math.min(internalPage, totalPages),
       pageSize,
       total: rowsHeld,
-      totalPages: Math.max(1, Math.ceil(rowsHeld / pageSize))
+      totalPages
     };
   }
   if (pagination.mode === "page") {
@@ -4247,8 +4309,15 @@ function SortIndicator({ order }) {
 }
 function parseMinMaxWidth(width) {
   if (!width) return null;
-  const match = /^minmax\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$/.exec(width.trim());
-  return match ? { min: match[1], max: match[2] } : null;
+  const value = width.trim();
+  if (!value.startsWith("minmax(") || !value.endsWith(")")) return null;
+  const inner = value.slice("minmax(".length, -1);
+  const comma = inner.indexOf(",");
+  if (comma < 0) return null;
+  const min = inner.slice(0, comma).trim();
+  const max = inner.slice(comma + 1).trim();
+  if (!min || !max || max.includes(")")) return null;
+  return { min, max };
 }
 function isFlexUnit(value) {
   return /^[\d.]*fr$/.test(value.trim());
@@ -4293,7 +4362,7 @@ function DataTable({
   snug = false,
   expandable
 }) {
-  const [internalSort, setInternalSort] = useState10(null);
+  const [internalSort, setInternalSort] = useState9(null);
   const isSortControlled = sorting?.value !== void 0;
   const sortState = isSortControlled ? sorting.value : internalSort;
   const columnByKey = useMemo6(() => new Map(columns.map((c) => [c.key, c])), [columns]);
@@ -4304,7 +4373,7 @@ function DataTable({
     const out = data.slice().sort(sorter);
     return sortState.order === "descend" ? out.reverse() : out;
   }, [data, sortState, columnByKey]);
-  const [internalPage, setInternalPage] = useState10(1);
+  const [internalPage, setInternalPage] = useState9(1);
   const pager = normalizePagination(pagination, sortedData.length, internalPage);
   const paginated = pager.sliceLocally ? sortedData.slice((pager.page - 1) * pager.pageSize, pager.page * pager.pageSize) : sortedData;
   const from = (pager.page - 1) * pager.pageSize;
@@ -4324,7 +4393,7 @@ function DataTable({
   const actionInFlow = hasAction && rowActionVisibility === "always";
   const actionReserved = hasAction && rowActionVisibility === "reserved" && tableLayout !== "fixed";
   const hasSpacer = tableLayout === "content";
-  const [internalExpanded, setInternalExpanded] = useState10([]);
+  const [internalExpanded, setInternalExpanded] = useState9([]);
   const isExpandControlled = expandable?.expandedKeys !== void 0;
   const expandedKeys = isExpandControlled ? expandable.expandedKeys : internalExpanded;
   const hasExpand = expandable != null;
@@ -4360,24 +4429,33 @@ function DataTable({
   const actionGutter = comfortable ? 20 : compact ? 12 : 16;
   const ROW_CLICK_IGNORE = 'button, a, input, select, textarea, label, [role="button"], [role="link"], [role="checkbox"], [role="menuitem"], [role="menu"], [role="dialog"], [data-row-click-ignore]';
   const scrollRef = useRef5(null);
-  const [edge, setEdge] = useState10({ start: false, end: false });
   const syncEdges = useCallback2(() => {
     const el = scrollRef.current;
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
-    setEdge({
-      start: el.scrollLeft > 1,
-      // 1px of slack: sub-pixel widths mean scrollLeft rarely reaches `max`
-      // exactly, which would leave the end shadow stuck on at full scroll.
-      end: max > 1 && el.scrollLeft < max - 1
-    });
+    const start = el.scrollLeft > 1;
+    const end = max > 1 && el.scrollLeft < max - 1;
+    el.dataset.scrolledStart = String(start);
+    el.dataset.scrolledEnd = String(end);
+    el.style.setProperty("--table-visible-height", `${el.clientHeight}px`);
   }, []);
   useEffect3(() => {
+    const el = scrollRef.current;
     const raf = requestAnimationFrame(syncEdges);
-    window.addEventListener("resize", syncEdges);
+    if (!el || typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncEdges);
+      return () => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener("resize", syncEdges);
+      };
+    }
+    const observer = new ResizeObserver(syncEdges);
+    observer.observe(el);
+    const table = el.querySelector("table");
+    if (table) observer.observe(table);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", syncEdges);
+      observer.disconnect();
     };
   }, [syncEdges, columns.length, paginated.length]);
   const isRowClickTarget = (target, rowEl) => {
@@ -4417,13 +4495,13 @@ function DataTable({
         className
       ),
       children: [
-        /* @__PURE__ */ jsx52(
+        /* @__PURE__ */ jsxs32(
           "div",
           {
             ref: scrollRef,
             onScroll: syncEdges,
-            "data-scrolled-start": edge.start ? "true" : "false",
-            "data-scrolled-end": edge.end ? "true" : "false",
+            "data-scrolled-start": "false",
+            "data-scrolled-end": "false",
             className: cn(
               /*
                 `relative` makes this the containing block for every absolutely
@@ -4441,329 +4519,345 @@ function DataTable({
               "hover:[&::-webkit-scrollbar-thumb]:bg-border dark:hover:[&::-webkit-scrollbar-thumb]:bg-muted-foreground/35"
             ),
             style: { scrollbarWidth: "thin", scrollbarColor: "var(--border) transparent" },
-            children: /* @__PURE__ */ jsxs32(
-              "table",
-              {
-                className: cn(tableLayout === "auto" && "min-w-[920px]"),
-                style: {
-                  // `content` uses the automatic algorithm but stays 100% wide; a
-                  // greedy spacer column (below) soaks up the slack so the data
-                  // columns collapse to their content width while the table fills.
-                  tableLayout: tableLayout === "fixed" ? "fixed" : "auto",
-                  width: "100%"
-                },
-                children: [
-                  tableLayout === "fixed" && !isEmpty && /* @__PURE__ */ jsxs32("colgroup", { children: [
-                    hasExpand ? /* @__PURE__ */ jsx52("col", { style: { width: 40 } }) : null,
-                    columns.map((col) => /* @__PURE__ */ jsx52("col", { style: colWidthStyle(col) }, col.key)),
-                    hasAction ? /* @__PURE__ */ jsx52("col", { style: actionInFlow ? void 0 : { width: 0 } }) : null
-                  ] }),
-                  /* @__PURE__ */ jsx52(
-                    "thead",
-                    {
-                      className: cn(
-                        headerStyle === "surface" && "bg-muted/35",
-                        headerStyle === "minimal" && "bg-transparent",
-                        theadClassName
-                      ),
-                      children: /* @__PURE__ */ jsxs32(
+            children: [
+              /* @__PURE__ */ jsxs32(
+                "div",
+                {
+                  "aria-hidden": true,
+                  className: cn(
+                    "pointer-events-none sticky top-0 left-0 z-[21] hidden h-0 w-full",
+                    "group-data-[scrolled-start=true]/table-scroll:block group-data-[scrolled-end=true]/table-scroll:block"
+                  ),
+                  children: [
+                    /* @__PURE__ */ jsx52("div", { className: "absolute top-0 left-0 h-(--table-visible-height) w-3 bg-gradient-to-r from-foreground/[0.08] to-transparent opacity-0 transition-opacity duration-150 group-data-[scrolled-start=true]/table-scroll:opacity-100" }),
+                    /* @__PURE__ */ jsx52("div", { className: "absolute top-0 right-0 h-(--table-visible-height) w-3 bg-gradient-to-l from-foreground/[0.08] to-transparent opacity-0 transition-opacity duration-150 group-data-[scrolled-end=true]/table-scroll:opacity-100" })
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsxs32(
+                "table",
+                {
+                  className: cn(tableLayout === "auto" && "min-w-[920px]"),
+                  style: {
+                    // `content` uses the automatic algorithm but stays 100% wide; a
+                    // greedy spacer column (below) soaks up the slack so the data
+                    // columns collapse to their content width while the table fills.
+                    tableLayout: tableLayout === "fixed" ? "fixed" : "auto",
+                    width: "100%"
+                  },
+                  children: [
+                    tableLayout === "fixed" && !isEmpty && /* @__PURE__ */ jsxs32("colgroup", { children: [
+                      hasExpand ? /* @__PURE__ */ jsx52("col", { style: { width: 40 } }) : null,
+                      columns.map((col) => /* @__PURE__ */ jsx52("col", { style: colWidthStyle(col) }, col.key)),
+                      hasAction ? /* @__PURE__ */ jsx52("col", { style: actionInFlow ? void 0 : { width: 0 } }) : null
+                    ] }),
+                    /* @__PURE__ */ jsx52(
+                      "thead",
+                      {
+                        className: cn(
+                          headerStyle === "surface" && "bg-muted/35",
+                          headerStyle === "minimal" && "bg-transparent",
+                          theadClassName
+                        ),
+                        children: /* @__PURE__ */ jsxs32(
+                          "tr",
+                          {
+                            className: cn(
+                              "border-b",
+                              headerStyle === "surface" ? "border-border" : "border-border/70"
+                            ),
+                            children: [
+                              hasExpand ? /* @__PURE__ */ jsx52("th", { className: cn(headPad, "w-10 p-0"), "aria-hidden": true }) : null,
+                              columns.map((col, colIndex) => {
+                                const sortable = col.sorter != null && col.sorter !== false;
+                                const activeOrder = sortState?.columnKey === col.key ? sortState.order : null;
+                                const align = col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left";
+                                return /* @__PURE__ */ jsx52(
+                                  "th",
+                                  {
+                                    style: col.cellStyle,
+                                    "aria-sort": !sortable ? void 0 : activeOrder === "ascend" ? "ascending" : activeOrder === "descend" ? "descending" : "none",
+                                    className: cn(
+                                      padFor(headPad, colIndex),
+                                      headText,
+                                      "whitespace-nowrap align-middle",
+                                      align,
+                                      // Width hints live in `cellClassName`; see `isEmpty`.
+                                      !isEmpty && col.cellClassName
+                                    ),
+                                    children: sortable ? /* @__PURE__ */ jsxs32(
+                                      "button",
+                                      {
+                                        type: "button",
+                                        onClick: () => setSort(
+                                          nextSortOrder(
+                                            sortState,
+                                            col.key,
+                                            col.sortDirections ?? ["ascend", "descend"]
+                                          )
+                                        ),
+                                        className: cn(
+                                          // Inherits the header's own type styling rather than
+                                          // restating it, so a sortable header is visually
+                                          // identical to a plain one apart from the glyph.
+                                          //
+                                          // Deliberately NOT truncating: a plain header does
+                                          // not, so a sortable one that did would ellipsise
+                                          // names the column beside it shows in full.
+                                          // A bare <button>, so Preflight's `font: inherit`
+                                          // already hands it the header's own type. The
+                                          // `text-[inherit]` that used to be here did nothing
+                                          // for size — Tailwind reads `text-[<non-length>]` as
+                                          // a colour — and only looked like it worked because
+                                          // nothing here sets a competing font-size.
+                                          "-mx-1 inline-flex items-center whitespace-nowrap rounded px-1 py-0.5 transition-colors",
+                                          "hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                          activeOrder && "text-foreground",
+                                          // The glyph follows the text, so on a right-aligned
+                                          // column it has to lead instead — otherwise it sits
+                                          // between the label and the numbers it describes.
+                                          col.align === "right" && "flex-row-reverse [&>svg]:ml-0 [&>svg]:mr-1.5"
+                                        ),
+                                        children: [
+                                          col.header,
+                                          /* @__PURE__ */ jsx52(SortIndicator, { order: activeOrder })
+                                        ]
+                                      }
+                                    ) : col.header
+                                  },
+                                  col.key
+                                );
+                              }),
+                              hasSpacer ? /* @__PURE__ */ jsx52("th", { className: "w-full p-0", "aria-hidden": true }) : null,
+                              actionReserved ? /* @__PURE__ */ jsx52("th", { className: "w-px p-0", "aria-hidden": true }) : null,
+                              hasAction ? /* @__PURE__ */ jsx52("th", { className: cn("sticky right-0 z-[1] p-0", !actionInFlow && "w-0"), "aria-hidden": true }) : null
+                            ]
+                          }
+                        )
+                      }
+                    ),
+                    /* @__PURE__ */ jsx52("tbody", { children: isLoading ? (
+                      // The placeholder row mirrors the real row's cells exactly: one
+                      // per column, carrying that column's own width, alignment and
+                      // sticky classes, plus the same expand / spacer / action cells.
+                      //
+                      // It used to be a generic `TableRowSkeleton` with a cell count
+                      // and nothing else. With `tableLayout="content"` the real row
+                      // also carries a greedy spacer cell, so the skeleton was one cell
+                      // short: the last shimmer stretched across the spacer's slot and
+                      // the placeholder columns stopped lining up with the headers
+                      // above them — which reads as a column missing while loading.
+                      Array.from({ length: skeletonRows }).map((_, r) => /* @__PURE__ */ jsxs32(
                         "tr",
                         {
                           className: cn(
-                            "border-b",
-                            headerStyle === "surface" ? "border-border" : "border-border/70"
+                            "border-b border-border/60",
+                            comfortable && "min-h-[56px]",
+                            compact && "min-h-[44px]"
                           ),
                           children: [
-                            hasExpand ? /* @__PURE__ */ jsx52("th", { className: cn(headPad, "w-10 p-0"), "aria-hidden": true }) : null,
-                            columns.map((col, colIndex) => {
-                              const sortable = col.sorter != null && col.sorter !== false;
-                              const activeOrder = sortState?.columnKey === col.key ? sortState.order : null;
-                              const align = col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left";
-                              return /* @__PURE__ */ jsx52(
-                                "th",
+                            hasExpand ? /* @__PURE__ */ jsx52("td", { className: cn(cellPad, "w-10") }) : null,
+                            columns.map((col, c) => /* @__PURE__ */ jsx52(
+                              "td",
+                              {
+                                style: col.cellStyle,
+                                className: cn(
+                                  padFor(cellPad, c),
+                                  "align-middle overflow-hidden",
+                                  col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left",
+                                  col.cellClassName
+                                ),
+                                children: /* @__PURE__ */ jsx52(
+                                  Shimmer,
+                                  {
+                                    className: cn(
+                                      "inline-block h-3.5 max-w-full",
+                                      c === 0 ? "w-20" : c === columns.length - 1 ? "w-14" : "w-28"
+                                    )
+                                  }
+                                )
+                              },
+                              col.key
+                            )),
+                            hasSpacer ? /* @__PURE__ */ jsx52("td", { className: "p-0", "aria-hidden": true }) : null,
+                            actionReserved ? /* @__PURE__ */ jsx52("td", { className: "w-px p-0", "aria-hidden": true }) : null,
+                            hasAction ? /* @__PURE__ */ jsx52("td", { className: cn("sticky right-0 z-[1] p-0", !actionInFlow && "w-0"), "aria-hidden": true }) : null
+                          ]
+                        },
+                        r
+                      ))
+                    ) : paginated.length === 0 ? /* @__PURE__ */ jsx52("tr", { children: /* @__PURE__ */ jsx52("td", { colSpan: totalColSpan, children: /* @__PURE__ */ jsx52(EmptyState, { title: emptyTitle, description: emptyDescription }) }) }) : paginated.flatMap((row, i) => [
+                      /* @__PURE__ */ jsxs32(
+                        "tr",
+                        {
+                          className: cn(
+                            "group transition-colors duration-150 border-b border-border/60 last:border-b-0",
+                            comfortable && "min-h-[56px]",
+                            compact && "min-h-[44px]",
+                            "hover:bg-muted/40 dark:hover:bg-muted/25",
+                            hasAction && "hover:shadow-[0_1px_0_rgba(0,0,0,0.04)] dark:hover:shadow-none",
+                            // Clickable rows read as clickable, and show a focus ring
+                            // when reached by keyboard. `focus-visible` only, so a
+                            // mouse click does not leave a ring behind on the row.
+                            onRowClick && "cursor-pointer focus-visible:outline-none focus-visible:bg-muted/40 dark:focus-visible:bg-muted/25",
+                            // An open row takes its panel's background and drops the
+                            // divider beneath it, so the row and its detail read as one
+                            // block. Hover is pinned to the same value, or moving the
+                            // mouse over an open row would make it flicker away from
+                            // the panel it belongs to.
+                            rowExpanded(row, i) && "border-b-0 bg-muted/40 hover:bg-muted/40 dark:bg-muted/25 dark:hover:bg-muted/25"
+                          ),
+                          tabIndex: onRowClick ? 0 : void 0,
+                          onClick: onRowClick ? (e) => {
+                            if (!isRowClickTarget(e.target, e.currentTarget)) return;
+                            onRowClick(row, i);
+                          } : void 0,
+                          onKeyDown: onRowClick ? (e) => {
+                            if (e.key !== "Enter" && e.key !== " ") return;
+                            if (e.target !== e.currentTarget) return;
+                            e.preventDefault();
+                            onRowClick(row, i);
+                          } : void 0,
+                          children: [
+                            hasExpand ? /* @__PURE__ */ jsx52("td", { className: cn(cellPad, "w-10 align-middle"), children: expandable.isExpandable?.(row, i) ?? true ? /* @__PURE__ */ jsx52(
+                              "button",
+                              {
+                                type: "button",
+                                "aria-expanded": rowExpanded(row, i),
+                                "aria-label": expandable.toggleLabel ?? "Toggle row details",
+                                onClick: () => toggleExpanded(rowKeys[i], row, i),
+                                className: "inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                children: /* @__PURE__ */ jsx52(
+                                  ChevronDown7,
+                                  {
+                                    className: cn(
+                                      "h-3.5 w-3.5 transition-transform duration-150",
+                                      rowExpanded(row, i) && "rotate-180"
+                                    )
+                                  }
+                                )
+                              }
+                            ) : null }) : null,
+                            columns.map((col, colIndex) => /* @__PURE__ */ jsx52(
+                              "td",
+                              {
+                                style: col.cellStyle,
+                                className: cn(
+                                  padFor(cellPad, colIndex),
+                                  "align-middle",
+                                  comfortable ? cn(
+                                    "text-[13px] leading-snug",
+                                    !col.wrap && "whitespace-nowrap"
+                                  ) : compact ? cn(
+                                    "text-[13px] leading-tight",
+                                    !col.wrap && "whitespace-nowrap",
+                                    "overflow-hidden"
+                                  ) : "whitespace-nowrap overflow-hidden",
+                                  col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left",
+                                  col.cellClassName
+                                ),
+                                children: col.render(row, i)
+                              },
+                              col.key
+                            )),
+                            hasSpacer ? /* @__PURE__ */ jsx52("td", { className: "p-0", "aria-hidden": true }) : null,
+                            actionReserved ? reservedActionCell(row, i) : null,
+                            actionInFlow ? (
+                              // Always shown: a real cell sized to the action, pinned to
+                              // the right edge, so the table lays its columns out beside
+                              // it and nothing sits underneath. Opaque in the row's own
+                              // colour (the hover tint pre-blended onto the card, as the
+                              // sticky cells use) so cells scrolled beneath it never show
+                              // through. The fade off its left edge shows only while
+                              // there is more table to the right (`scrolled-end`), which
+                              // is when cells pass under it.
+                              /* @__PURE__ */ jsx52(
+                                "td",
                                 {
-                                  style: col.cellStyle,
-                                  "aria-sort": !sortable ? void 0 : activeOrder === "ascend" ? "ascending" : activeOrder === "descend" ? "descending" : "none",
-                                  className: cn(
-                                    padFor(headPad, colIndex),
-                                    headText,
-                                    "whitespace-nowrap align-middle",
-                                    align,
-                                    // Width hints live in `cellClassName`; see `isEmpty`.
-                                    !isEmpty && col.cellClassName
-                                  ),
-                                  children: sortable ? /* @__PURE__ */ jsxs32(
+                                  className: "sticky right-0 z-[2] p-0 pl-3 align-middle bg-(--row-action-bg) [--row-action-bg:var(--card)] group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_40%,var(--card))] dark:group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_25%,var(--card))] before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-[linear-gradient(to_left,var(--row-action-bg),transparent)] before:opacity-0 before:transition-opacity before:duration-200 group-data-[scrolled-end=true]/table-scroll:before:opacity-100",
+                                  style: { paddingRight: actionGutter },
+                                  children: /* @__PURE__ */ jsx52("span", { className: "flex items-center justify-end whitespace-nowrap", children: rowAction != null ? typeof rowAction === "function" ? rowAction(row, i) : rowAction : /* @__PURE__ */ jsx52(
                                     "button",
                                     {
                                       type: "button",
-                                      onClick: () => setSort(
-                                        nextSortOrder(
-                                          sortState,
-                                          col.key,
-                                          col.sortDirections ?? ["ascend", "descend"]
-                                        )
-                                      ),
+                                      onClick: () => rowCta?.onClick?.(row),
                                       className: cn(
-                                        // Inherits the header's own type styling rather than
-                                        // restating it, so a sortable header is visually
-                                        // identical to a plain one apart from the glyph.
-                                        //
-                                        // Deliberately NOT truncating: a plain header does
-                                        // not, so a sortable one that did would ellipsise
-                                        // names the column beside it shows in full.
-                                        // A bare <button>, so Preflight's `font: inherit`
-                                        // already hands it the header's own type. The
-                                        // `text-[inherit]` that used to be here did nothing
-                                        // for size — Tailwind reads `text-[<non-length>]` as
-                                        // a colour — and only looked like it worked because
-                                        // nothing here sets a competing font-size.
-                                        "-mx-1 inline-flex items-center whitespace-nowrap rounded px-1 py-0.5 transition-colors",
-                                        "hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                        activeOrder && "text-foreground",
-                                        // The glyph follows the text, so on a right-aligned
-                                        // column it has to lead instead — otherwise it sits
-                                        // between the label and the numbers it describes.
-                                        col.align === "right" && "flex-row-reverse [&>svg]:ml-0 [&>svg]:mr-1.5"
+                                        "inline-flex items-center font-medium text-foreground bg-card rounded-lg border border-border hover:border-muted-foreground/50 whitespace-nowrap",
+                                        elevation.control,
+                                        compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-[12px]"
                                       ),
-                                      children: [
-                                        col.header,
-                                        /* @__PURE__ */ jsx52(SortIndicator, { order: activeOrder })
-                                      ]
+                                      children: rowCta?.label
                                     }
-                                  ) : col.header
-                                },
-                                col.key
-                              );
-                            }),
-                            hasSpacer ? /* @__PURE__ */ jsx52("th", { className: "w-full p-0", "aria-hidden": true }) : null,
-                            actionReserved ? /* @__PURE__ */ jsx52("th", { className: "w-px p-0", "aria-hidden": true }) : null,
-                            hasAction ? /* @__PURE__ */ jsx52("th", { className: cn("sticky right-0 z-[1] p-0", !actionInFlow && "w-0"), "aria-hidden": true }) : null
-                          ]
-                        }
-                      )
-                    }
-                  ),
-                  /* @__PURE__ */ jsx52("tbody", { children: isLoading ? (
-                    // The placeholder row mirrors the real row's cells exactly: one
-                    // per column, carrying that column's own width, alignment and
-                    // sticky classes, plus the same expand / spacer / action cells.
-                    //
-                    // It used to be a generic `TableRowSkeleton` with a cell count
-                    // and nothing else. With `tableLayout="content"` the real row
-                    // also carries a greedy spacer cell, so the skeleton was one cell
-                    // short: the last shimmer stretched across the spacer's slot and
-                    // the placeholder columns stopped lining up with the headers
-                    // above them — which reads as a column missing while loading.
-                    Array.from({ length: skeletonRows }).map((_, r) => /* @__PURE__ */ jsxs32(
-                      "tr",
-                      {
-                        className: cn(
-                          "border-b border-border/60",
-                          comfortable && "min-h-[56px]",
-                          compact && "min-h-[44px]"
-                        ),
-                        children: [
-                          hasExpand ? /* @__PURE__ */ jsx52("td", { className: cn(cellPad, "w-10") }) : null,
-                          columns.map((col, c) => /* @__PURE__ */ jsx52(
-                            "td",
-                            {
-                              style: col.cellStyle,
-                              className: cn(
-                                padFor(cellPad, c),
-                                "align-middle overflow-hidden",
-                                col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left",
-                                col.cellClassName
-                              ),
-                              children: /* @__PURE__ */ jsx52(
-                                Shimmer,
-                                {
-                                  className: cn(
-                                    "inline-block h-3.5 max-w-full",
-                                    c === 0 ? "w-20" : c === columns.length - 1 ? "w-14" : "w-28"
-                                  )
+                                  ) })
                                 }
                               )
-                            },
-                            col.key
-                          )),
-                          hasSpacer ? /* @__PURE__ */ jsx52("td", { className: "p-0", "aria-hidden": true }) : null,
-                          actionReserved ? /* @__PURE__ */ jsx52("td", { className: "w-px p-0", "aria-hidden": true }) : null,
-                          hasAction ? /* @__PURE__ */ jsx52("td", { className: cn("sticky right-0 z-[1] p-0", !actionInFlow && "w-0"), "aria-hidden": true }) : null
-                        ]
-                      },
-                      r
-                    ))
-                  ) : paginated.length === 0 ? /* @__PURE__ */ jsx52("tr", { children: /* @__PURE__ */ jsx52("td", { colSpan: totalColSpan, children: /* @__PURE__ */ jsx52(EmptyState, { title: emptyTitle, description: emptyDescription }) }) }) : paginated.flatMap((row, i) => [
-                    /* @__PURE__ */ jsxs32(
-                      "tr",
-                      {
-                        className: cn(
-                          "group transition-colors duration-150 border-b border-border/60 last:border-b-0",
-                          comfortable && "min-h-[56px]",
-                          compact && "min-h-[44px]",
-                          "hover:bg-muted/40 dark:hover:bg-muted/25",
-                          hasAction && "hover:shadow-[0_1px_0_rgba(0,0,0,0.04)] dark:hover:shadow-none",
-                          // Clickable rows read as clickable, and show a focus ring
-                          // when reached by keyboard. `focus-visible` only, so a
-                          // mouse click does not leave a ring behind on the row.
-                          onRowClick && "cursor-pointer focus-visible:outline-none focus-visible:bg-muted/40 dark:focus-visible:bg-muted/25",
-                          // An open row takes its panel's background and drops the
-                          // divider beneath it, so the row and its detail read as one
-                          // block. Hover is pinned to the same value, or moving the
-                          // mouse over an open row would make it flicker away from
-                          // the panel it belongs to.
-                          rowExpanded(row, i) && "border-b-0 bg-muted/40 hover:bg-muted/40 dark:bg-muted/25 dark:hover:bg-muted/25"
-                        ),
-                        tabIndex: onRowClick ? 0 : void 0,
-                        onClick: onRowClick ? (e) => {
-                          if (!isRowClickTarget(e.target, e.currentTarget)) return;
-                          onRowClick(row, i);
-                        } : void 0,
-                        onKeyDown: onRowClick ? (e) => {
-                          if (e.key !== "Enter" && e.key !== " ") return;
-                          if (e.target !== e.currentTarget) return;
-                          e.preventDefault();
-                          onRowClick(row, i);
-                        } : void 0,
-                        children: [
-                          hasExpand ? /* @__PURE__ */ jsx52("td", { className: cn(cellPad, "w-10 align-middle"), children: expandable.isExpandable?.(row, i) ?? true ? /* @__PURE__ */ jsx52(
-                            "button",
-                            {
-                              type: "button",
-                              "aria-expanded": rowExpanded(row, i),
-                              "aria-label": expandable.toggleLabel ?? "Toggle row details",
-                              onClick: () => toggleExpanded(rowKeys[i], row, i),
-                              className: "inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              children: /* @__PURE__ */ jsx52(
-                                ChevronDown7,
-                                {
-                                  className: cn(
-                                    "h-3.5 w-3.5 transition-transform duration-150",
-                                    rowExpanded(row, i) && "rotate-180"
-                                  )
-                                }
-                              )
-                            }
-                          ) : null }) : null,
-                          columns.map((col, colIndex) => /* @__PURE__ */ jsx52(
-                            "td",
-                            {
-                              style: col.cellStyle,
-                              className: cn(
-                                padFor(cellPad, colIndex),
-                                "align-middle",
-                                comfortable ? cn(
-                                  "text-[13px] leading-snug",
-                                  !col.wrap && "whitespace-nowrap"
-                                ) : compact ? cn(
-                                  "text-[13px] leading-tight",
-                                  !col.wrap && "whitespace-nowrap",
-                                  "overflow-hidden"
-                                ) : "whitespace-nowrap overflow-hidden",
-                                col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left",
-                                col.cellClassName
-                              ),
-                              children: col.render(row, i)
-                            },
-                            col.key
-                          )),
-                          hasSpacer ? /* @__PURE__ */ jsx52("td", { className: "p-0", "aria-hidden": true }) : null,
-                          actionReserved ? reservedActionCell(row, i) : null,
-                          actionInFlow ? (
-                            // Always shown: a real cell sized to the action, pinned to
-                            // the right edge, so the table lays its columns out beside
-                            // it and nothing sits underneath. Opaque in the row's own
-                            // colour (the hover tint pre-blended onto the card, as the
-                            // sticky cells use) so cells scrolled beneath it never show
-                            // through. The fade off its left edge shows only while
-                            // there is more table to the right (`scrolled-end`), which
-                            // is when cells pass under it.
-                            /* @__PURE__ */ jsx52(
-                              "td",
-                              {
-                                className: "sticky right-0 z-[2] p-0 pl-3 align-middle bg-(--row-action-bg) [--row-action-bg:var(--card)] group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_40%,var(--card))] dark:group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_25%,var(--card))] before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-[linear-gradient(to_left,var(--row-action-bg),transparent)] before:opacity-0 before:transition-opacity before:duration-200 group-data-[scrolled-end=true]/table-scroll:before:opacity-100",
-                                style: { paddingRight: actionGutter },
-                                children: /* @__PURE__ */ jsx52("span", { className: "flex items-center justify-end whitespace-nowrap", children: rowAction != null ? typeof rowAction === "function" ? rowAction(row, i) : rowAction : /* @__PURE__ */ jsx52(
-                                  "button",
-                                  {
-                                    type: "button",
-                                    onClick: () => rowCta?.onClick?.(row),
-                                    className: cn(
-                                      "inline-flex items-center font-medium text-foreground bg-card rounded-lg border border-border hover:border-muted-foreground/50 whitespace-nowrap",
-                                      elevation.control,
-                                      compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-[12px]"
-                                    ),
-                                    children: rowCta?.label
-                                  }
-                                ) })
-                              }
-                            )
-                          ) : hasAction ? (
-                            // Zero-width sticky cell pinned to the right edge of the
-                            // viewport. Its children are positioned absolutely so they
-                            // float over the row (out of the 0-width cell) — the action
-                            // stays in view while scrolling and nothing trails the last
-                            // data column. Everything is revealed on hover only.
-                            /* @__PURE__ */ jsx52("td", { className: "sticky right-0 z-[1] w-0 p-0 align-middle", children: /* @__PURE__ */ jsx52(
-                              "span",
-                              {
-                                className: "pointer-events-none absolute inset-y-0 right-0 z-[1] flex items-center pl-8 opacity-0 transition-opacity duration-150 [--row-action-bg:var(--card)] group-hover:opacity-100 group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_40%,var(--card))] group-has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100 dark:group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_25%,var(--card))]",
-                                style: {
-                                  paddingRight: actionGutter,
-                                  backgroundImage: "linear-gradient(to right, transparent, var(--row-action-bg) 2rem)"
-                                },
-                                children: /* @__PURE__ */ jsx52("span", { className: "pointer-events-auto inline-flex items-center", children: rowAction != null ? typeof rowAction === "function" ? rowAction(row, i) : rowAction : /* @__PURE__ */ jsx52(
-                                  "button",
-                                  {
-                                    type: "button",
-                                    onClick: () => rowCta?.onClick?.(row),
-                                    className: cn(
-                                      "inline-flex items-center font-medium text-foreground bg-card rounded-lg border border-border hover:border-muted-foreground/50 whitespace-nowrap",
-                                      elevation.control,
-                                      compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-[12px]"
-                                    ),
-                                    children: rowCta?.label
-                                  }
-                                ) })
-                              }
-                            ) })
-                          ) : null
-                        ]
-                      },
-                      rowKeys[i]
-                    ),
-                    // The panel spans every column, including the toggle, spacer and
-                    // action cells, so it reads as one band under its row rather
-                    // than as a cell inside the grid.
-                    rowExpanded(row, i) ? /* @__PURE__ */ jsx52(
-                      "tr",
-                      {
-                        className: "border-b border-border/60 bg-muted/40 last:border-b-0 dark:bg-muted/25",
-                        children: /* @__PURE__ */ jsx52("td", { colSpan: totalColSpan, className: "p-0 align-top", children: /* @__PURE__ */ jsxs32(
-                          "div",
-                          {
-                            className: "relative",
-                            style: { paddingLeft: expandIndent, paddingRight: cellPadLeft },
-                            children: [
-                              /* @__PURE__ */ jsx52(
+                            ) : hasAction ? (
+                              // Zero-width sticky cell pinned to the right edge of the
+                              // viewport. Its children are positioned absolutely so they
+                              // float over the row (out of the 0-width cell) — the action
+                              // stays in view while scrolling and nothing trails the last
+                              // data column. Everything is revealed on hover only.
+                              /* @__PURE__ */ jsx52("td", { className: "sticky right-0 z-[1] w-0 p-0 align-middle", children: /* @__PURE__ */ jsx52(
                                 "span",
                                 {
-                                  "aria-hidden": true,
-                                  className: "absolute top-0 bottom-4 w-px bg-border",
-                                  style: { left: expandGuideLeft }
+                                  className: "pointer-events-none absolute inset-y-0 right-0 z-[1] flex items-center pl-8 opacity-0 transition-opacity duration-150 [--row-action-bg:var(--card)] group-hover:opacity-100 group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_40%,var(--card))] group-has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100 dark:group-hover:[--row-action-bg:color-mix(in_oklab,var(--muted)_25%,var(--card))]",
+                                  style: {
+                                    paddingRight: actionGutter,
+                                    backgroundImage: "linear-gradient(to right, transparent, var(--row-action-bg) 2rem)"
+                                  },
+                                  children: /* @__PURE__ */ jsx52("span", { className: "pointer-events-auto inline-flex items-center", children: rowAction != null ? typeof rowAction === "function" ? rowAction(row, i) : rowAction : /* @__PURE__ */ jsx52(
+                                    "button",
+                                    {
+                                      type: "button",
+                                      onClick: () => rowCta?.onClick?.(row),
+                                      className: cn(
+                                        "inline-flex items-center font-medium text-foreground bg-card rounded-lg border border-border hover:border-muted-foreground/50 whitespace-nowrap",
+                                        elevation.control,
+                                        compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-[12px]"
+                                      ),
+                                      children: rowCta?.label
+                                    }
+                                  ) })
                                 }
-                              ),
-                              expandable.render(row, i)
-                            ]
-                          }
-                        ) })
-                      },
-                      `${rowKeys[i]}__panel`
-                    ) : null
-                  ]) })
-                ]
-              }
-            )
+                              ) })
+                            ) : null
+                          ]
+                        },
+                        rowKeys[i]
+                      ),
+                      // The panel spans every column, including the toggle, spacer and
+                      // action cells, so it reads as one band under its row rather
+                      // than as a cell inside the grid.
+                      rowExpanded(row, i) ? /* @__PURE__ */ jsx52(
+                        "tr",
+                        {
+                          className: "border-b border-border/60 bg-muted/40 last:border-b-0 dark:bg-muted/25",
+                          children: /* @__PURE__ */ jsx52("td", { colSpan: totalColSpan, className: "p-0 align-top", children: /* @__PURE__ */ jsxs32(
+                            "div",
+                            {
+                              className: "relative",
+                              style: { paddingLeft: expandIndent, paddingRight: cellPadLeft },
+                              children: [
+                                /* @__PURE__ */ jsx52(
+                                  "span",
+                                  {
+                                    "aria-hidden": true,
+                                    className: "absolute top-0 bottom-4 w-px bg-border",
+                                    style: { left: expandGuideLeft }
+                                  }
+                                ),
+                                expandable.render(row, i)
+                              ]
+                            }
+                          ) })
+                        },
+                        `${rowKeys[i]}__panel`
+                      ) : null
+                    ]) })
+                  ]
+                }
+              )
+            ]
           }
         ),
         pager.showFooter && !isLoading && paginated.length > 0 && /* @__PURE__ */ jsx52(
@@ -5054,6 +5148,7 @@ function TableToolbarActions({ children }) {
 }
 
 // src/data-card-list.tsx
+import { useState as useState10 } from "react";
 import { ChevronLeft as ChevronLeft4, ChevronRight as ChevronRight7 } from "lucide-react";
 import { jsx as jsx54, jsxs as jsxs34 } from "react/jsx-runtime";
 function DefaultCardSkeleton() {
@@ -5082,13 +5177,15 @@ function DataCardList({
   bordered = true,
   className
 }) {
-  const pager = normalizePagination(pagination, rows.length, 1);
+  const [internalPage, setInternalPage] = useState10(1);
+  const pager = normalizePagination(pagination, rows.length, internalPage);
   const page = pager.sliceLocally ? rows.slice((pager.page - 1) * pager.pageSize, pager.page * pager.pageSize) : rows;
   const isCursor = pager.totalPages === void 0;
   const hasPrev = isCursor ? !!pager.hasPrev : pager.page > 1;
   const hasNext = isCursor ? !!pager.hasNext : pager.page < (pager.totalPages ?? 1);
-  const goPrev = () => isCursor ? pager.onPrev?.() : pagination.mode === "page" && pagination.onPageChange(pager.page - 1);
-  const goNext = () => isCursor ? pager.onNext?.() : pagination.mode === "page" && pagination.onPageChange(pager.page + 1);
+  const goTo = (p) => pagination.mode === "page" ? pagination.onPageChange(p) : setInternalPage(p);
+  const goPrev = () => isCursor ? pager.onPrev?.() : goTo(pager.page - 1);
+  const goNext = () => isCursor ? pager.onNext?.() : goTo(pager.page + 1);
   const showPager = !errorState && pager.showFooter && !isLoading && page.length > 0 && (hasPrev || hasNext);
   return /* @__PURE__ */ jsxs34(
     "div",
@@ -5506,7 +5603,14 @@ function SortableColumnRow({
   pinned,
   pinnedReason
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging
+  } = useSortable({
     id,
     // Both halves matter. `draggable` is the request — a fixed column cannot be
     // picked up. `droppable` is what makes it actually stay put: without it the
@@ -5569,15 +5673,22 @@ function SortableColumnRow({
            * well as hover.
            */
           /* @__PURE__ */ jsx58(TooltipProvider, { delayDuration: 150, children: /* @__PURE__ */ jsxs37(Tooltip, { children: [
-            /* @__PURE__ */ jsx58(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ jsx58("span", { tabIndex: 0, className: "shrink-0 cursor-not-allowed rounded-sm", children: /* @__PURE__ */ jsx58(
-              Checkbox,
+            /* @__PURE__ */ jsx58(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ jsx58(
+              "span",
               {
-                checked: true,
-                disabled: true,
-                "aria-label": `${label} column is always shown`,
-                className: "pointer-events-none border-border opacity-100 data-[state=checked]:border-border data-[state=checked]:bg-muted-foreground/40 data-[state=checked]:text-foreground/70"
+                tabIndex: 0,
+                className: "shrink-0 cursor-not-allowed rounded-sm",
+                children: /* @__PURE__ */ jsx58(
+                  Checkbox,
+                  {
+                    checked: true,
+                    disabled: true,
+                    "aria-label": `${label} column is always shown`,
+                    className: "pointer-events-none border-border opacity-100 data-[state=checked]:border-border data-[state=checked]:bg-muted-foreground/40 data-[state=checked]:text-foreground/70"
+                  }
+                )
               }
-            ) }) }),
+            ) }),
             /* @__PURE__ */ jsx58(TooltipContent, { className: "max-w-[15rem]", children: visibility.lockedReason })
           ] }) })
         ) : /* @__PURE__ */ jsx58(
@@ -5612,7 +5723,10 @@ function ColumnManager({
   const canToggleVisibility = !!hiddenKeys && !!onHiddenKeysChange;
   const hidden = useMemo8(() => hiddenKeys ?? [], [hiddenKeys]);
   const immovable = pinnedKeys;
-  const byKey = useMemo8(() => new Map(columns.map((c) => [c.key, c])), [columns]);
+  const byKey = useMemo8(
+    () => new Map(columns.map((c) => [c.key, c])),
+    [columns]
+  );
   const ordered = useMemo8(
     () => order.map((k) => byKey.get(k)).filter((c) => !!c),
     [order, byKey]
@@ -5626,7 +5740,9 @@ function ColumnManager({
   };
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates
+    })
   );
   const movableKeys = useMemo8(
     () => order.filter((k) => !immovable.includes(k)),
@@ -5640,7 +5756,9 @@ function ColumnManager({
     if (from === -1 || to === -1) return;
     const moved = arrayMove(movableKeys, from, to);
     let next = 0;
-    onOrderChange(order.map((key) => immovable.includes(key) ? key : moved[next++]));
+    onOrderChange(
+      order.map((key) => immovable.includes(key) ? key : moved[next++])
+    );
   };
   return /* @__PURE__ */ jsxs37(Popover, { children: [
     /* @__PURE__ */ jsx58(PopoverTrigger, { asChild: true, children: /* @__PURE__ */ jsx58(
@@ -5668,24 +5786,39 @@ function ColumnManager({
         className: "flex max-h-[var(--radix-popover-content-available-height)] w-56 flex-col overflow-hidden p-2",
         children: [
           /* @__PURE__ */ jsx58("p", { className: "shrink-0 px-2 pb-1.5 text-[11px] font-medium text-muted-foreground", children: canToggleVisibility ? "Drag to reorder \xB7 tick to show" : "Drag to reorder" }),
-          /* @__PURE__ */ jsx58(DndContext, { sensors, collisionDetection: closestCenter, onDragEnd, children: /* @__PURE__ */ jsx58(SortableContext, { items: movableKeys, strategy: verticalListSortingStrategy, children: /* @__PURE__ */ jsx58("div", { className: "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto", children: ordered.map((col) => /* @__PURE__ */ jsx58(
-            SortableColumnRow,
+          /* @__PURE__ */ jsx58(
+            DndContext,
             {
-              id: col.key,
-              label: col.label,
-              pinned: immovable.includes(col.key),
-              pinnedReason,
-              visibility: canToggleVisibility ? {
-                checked: !hidden.includes(col.key),
-                // A fixed column keeps a box rather than having none,
-                // so the list reads as one set of columns with some
-                // locked, not two lists.
-                lockedReason: fixedKeys.includes(col.key) ? fixedReason : void 0,
-                onToggle: () => toggleVisibility(col.key)
-              } : void 0
-            },
-            col.key
-          )) }) }) }),
+              sensors,
+              collisionDetection: closestCenter,
+              onDragEnd,
+              children: /* @__PURE__ */ jsx58(
+                SortableContext,
+                {
+                  items: movableKeys,
+                  strategy: verticalListSortingStrategy,
+                  children: /* @__PURE__ */ jsx58("div", { className: "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto", children: ordered.map((col) => /* @__PURE__ */ jsx58(
+                    SortableColumnRow,
+                    {
+                      id: col.key,
+                      label: col.label,
+                      pinned: immovable.includes(col.key),
+                      pinnedReason,
+                      visibility: canToggleVisibility ? {
+                        checked: !hidden.includes(col.key),
+                        // A fixed column keeps a box rather than having none,
+                        // so the list reads as one set of columns with some
+                        // locked, not two lists.
+                        lockedReason: fixedKeys.includes(col.key) ? fixedReason : void 0,
+                        onToggle: () => toggleVisibility(col.key)
+                      } : void 0
+                    },
+                    col.key
+                  )) })
+                }
+              )
+            }
+          ),
           /* @__PURE__ */ jsx58(Separator, { className: "my-2 shrink-0" }),
           isCustomised ? /* @__PURE__ */ jsx58(
             Button,
@@ -5709,40 +5842,96 @@ function ColumnManager({
     )
   ] });
 }
-function useColumnPreferences(defaultOrder, { storageKey } = {}) {
-  const defaultKey = defaultOrder.join("|");
-  const [prefs, setPrefs] = useState14({ order: defaultOrder, hidden: [] });
-  useEffect7(() => {
-    if (!storageKey || typeof window === "undefined") return;
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      const savedOrder = Array.isArray(saved.order) ? saved.order : [];
-      const savedHidden = Array.isArray(saved.hidden) ? saved.hidden : [];
-      const known = new Set(defaultOrder);
-      setPrefs({
-        // Keep the saved arrangement for columns that still exist, then append
-        // anything new in its declared position at the end.
-        order: [
-          ...savedOrder.filter((k) => known.has(k)),
-          ...defaultOrder.filter((k) => !savedOrder.includes(k))
-        ],
-        hidden: savedHidden.filter((k) => known.has(k))
-      });
-    } catch {
+var browserStorage = {
+  getItem: (key) => typeof window === "undefined" ? null : window.localStorage.getItem(key),
+  setItem: (key, value) => {
+    if (typeof window !== "undefined") window.localStorage.setItem(key, value);
+  },
+  removeItem: (key) => {
+    if (typeof window !== "undefined") window.localStorage.removeItem(key);
+  }
+};
+var NO_HIDDEN = [];
+var NOTHING_SAVED = { order: null, hidden: null };
+function mergeIntoDeclared(savedOrder, declared) {
+  const known = new Set(declared);
+  const result = savedOrder.filter((k) => known.has(k));
+  declared.forEach((key, i) => {
+    if (result.includes(key)) return;
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const idx = result.indexOf(declared[j]);
+      if (idx !== -1) {
+        at = idx + 1;
+        break;
+      }
     }
-  }, [storageKey, defaultKey]);
+    result.splice(at, 0, key);
+  });
+  return result;
+}
+function readSaved(storage, storageKey) {
+  try {
+    const raw = storage.getItem(storageKey);
+    if (!raw) return NOTHING_SAVED;
+    const saved = JSON.parse(raw);
+    return {
+      order: Array.isArray(saved?.order) ? saved.order : null,
+      hidden: Array.isArray(saved?.hidden) ? saved.hidden : null
+    };
+  } catch {
+    return NOTHING_SAVED;
+  }
+}
+function useColumnPreferences(defaultOrder, {
+  storageKey,
+  storage = browserStorage,
+  defaultHidden = NO_HIDDEN
+} = {}) {
+  const defaultKey = defaultOrder.join("|");
+  const defaultHiddenKey = defaultHidden.join("|");
+  const [loaded, setLoaded] = useState14({ key: storageKey, saved: NOTHING_SAVED });
+  const saved = loaded.key === storageKey ? loaded.saved : NOTHING_SAVED;
+  useEffect7(() => {
+    if (!storageKey) return;
+    setLoaded({ key: storageKey, saved: readSaved(storage, storageKey) });
+  }, [storageKey]);
+  const prefs = useMemo8(() => {
+    const known = new Set(defaultOrder);
+    const savedOrder = saved.order ?? [];
+    const order = saved.order ? mergeIntoDeclared(savedOrder, defaultOrder) : defaultOrder;
+    if (!saved.hidden) {
+      return { order, hidden: defaultHidden.filter((k) => known.has(k)) };
+    }
+    const savedHidden = saved.hidden.filter((k) => known.has(k));
+    if (!saved.order) return { order, hidden: savedHidden };
+    const decided = /* @__PURE__ */ new Set([...savedOrder, ...saved.hidden]);
+    return {
+      order,
+      hidden: [
+        ...savedHidden,
+        ...defaultHidden.filter(
+          (k) => known.has(k) && !decided.has(k) && !savedHidden.includes(k)
+        )
+      ]
+    };
+  }, [saved, defaultKey, defaultHiddenKey]);
   const persist = useCallback3(
     (next) => {
-      setPrefs(next);
-      if (!storageKey || typeof window === "undefined") return;
+      const known = new Set(next.order);
+      const keep = (list) => (list ?? []).filter((k) => !known.has(k));
+      const written = {
+        order: [...next.order, ...keep(saved.order)],
+        hidden: [...next.hidden, ...keep(saved.hidden)]
+      };
+      setLoaded({ key: storageKey, saved: written });
+      if (!storageKey) return;
       try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
+        storage.setItem(storageKey, JSON.stringify(written));
       } catch {
       }
     },
-    [storageKey]
+    [storageKey, storage, saved]
   );
   const setOrder = useCallback3(
     (order) => persist({ order, hidden: prefs.hidden }),
@@ -5753,13 +5942,13 @@ function useColumnPreferences(defaultOrder, { storageKey } = {}) {
     [persist, prefs.order]
   );
   const reset = useCallback3(() => {
-    setPrefs({ order: defaultOrder, hidden: [] });
-    if (!storageKey || typeof window === "undefined") return;
+    setLoaded({ key: storageKey, saved: NOTHING_SAVED });
+    if (!storageKey) return;
     try {
-      window.localStorage.removeItem(storageKey);
+      storage.removeItem(storageKey);
     } catch {
     }
-  }, [storageKey, defaultKey]);
+  }, [storageKey, storage]);
   return {
     order: prefs.order,
     hidden: prefs.hidden,
@@ -5791,20 +5980,30 @@ function applyColumnPreferences(columns, { order, hidden } = {}, pinnedKeys = ["
 // src/page-header.tsx
 import { jsx as jsx59, jsxs as jsxs38 } from "react/jsx-runtime";
 function PageHeader({ title, titleAriaLabel, subtitle, actions, className }) {
-  return /* @__PURE__ */ jsxs38("div", { className: cn("flex items-start justify-between mb-6", className), children: [
-    /* @__PURE__ */ jsxs38("div", { children: [
-      /* @__PURE__ */ jsx59(
-        "h1",
-        {
-          className: "text-xl font-semibold text-foreground tracking-tight flex items-center gap-2.5 flex-wrap",
-          ...titleAriaLabel ? { "aria-label": titleAriaLabel } : {},
-          children: title
-        }
+  return /* @__PURE__ */ jsxs38(
+    "div",
+    {
+      className: cn(
+        "flex items-start justify-between mb-6",
+        "max-sm:flex-col max-sm:gap-3 sm:max-lg:flex-wrap sm:max-lg:gap-x-4 sm:max-lg:gap-y-3",
+        className
       ),
-      subtitle && /* @__PURE__ */ jsx59("p", { className: "text-sm text-muted-foreground mt-0.5", children: subtitle })
-    ] }),
-    actions && /* @__PURE__ */ jsx59("div", { className: "flex items-center gap-2", children: actions })
-  ] });
+      children: [
+        /* @__PURE__ */ jsxs38("div", { className: "max-lg:min-w-0", children: [
+          /* @__PURE__ */ jsx59(
+            "h1",
+            {
+              className: "text-xl font-semibold text-foreground tracking-tight flex items-center gap-2.5 flex-wrap",
+              ...titleAriaLabel ? { "aria-label": titleAriaLabel } : {},
+              children: title
+            }
+          ),
+          subtitle && /* @__PURE__ */ jsx59("p", { className: "text-sm text-muted-foreground mt-0.5", children: subtitle })
+        ] }),
+        actions && /* @__PURE__ */ jsx59("div", { className: "flex items-center gap-2 max-lg:flex-wrap max-lg:[&>div]:flex-wrap", children: actions })
+      ]
+    }
+  );
 }
 
 // src/code.tsx
@@ -6331,8 +6530,7 @@ function CalendarDayButton({
 
 // src/date-picker.tsx
 import { useState as useState16, useRef as useRef10, useEffect as useEffect9, useMemo as useMemo9, useCallback as useCallback5 } from "react";
-import { createPortal } from "react-dom";
-import { RemoveScroll as RemoveScroll2 } from "react-remove-scroll";
+import * as PopoverPrimitive4 from "@radix-ui/react-popover";
 import { ChevronLeft as ChevronLeft6, ChevronRight as ChevronRight9, ChevronDown as ChevronDown9, CalendarDays } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment as Fragment10, jsx as jsx65, jsxs as jsxs42 } from "react/jsx-runtime";
@@ -6443,7 +6641,7 @@ function TimeColumn({
       "div",
       {
         ref,
-        className: "overflow-y-auto",
+        className: "overflow-y-auto overscroll-contain",
         style: { height, scrollbarWidth: "none", msOverflowStyle: "none" },
         children: [
           items.map((item) => {
@@ -6490,17 +6688,10 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
   const use12Hours = timeOptions.use12Hours ?? true;
   const showSecond = timeOptions.showSecond ?? false;
   const [open, setOpen] = useState16(false);
-  const [panelPos, setPanelPos] = useState16({ top: 0, left: 0 });
   const [viewYear, setViewYear] = useState16(parsed?.y ?? today.getFullYear());
   const [viewMonth, setViewMonth] = useState16(parsed?.m ?? today.getMonth());
   const [yearMenu, setYearMenu] = useState16(false);
   const [monthMenu, setMonthMenu] = useState16(false);
-  const [mounted, setMounted] = useState16(false);
-  const triggerRef = useRef10(null);
-  const panelRef = useRef10(null);
-  useEffect9(() => {
-    setMounted(true);
-  }, []);
   useEffect9(() => {
     if (parsed) {
       setViewYear(parsed.y);
@@ -6509,41 +6700,11 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
   }, [value]);
   const columnCount = withTime ? (showSecond ? 3 : 2) + (use12Hours ? 1 : 0) : 0;
   const PANEL_W2 = CALENDAR_W + columnCount * TIME_COL_W;
-  const PANEL_H2 = withTime ? 392 : 340;
-  function openPanel() {
-    if (!triggerRef.current) return;
-    const trigger = triggerRef.current;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    trigger.scrollIntoView({ block: "center", behavior: "auto" });
-    requestAnimationFrame(() => {
-      if (!triggerRef.current) return;
-      const rect = triggerRef.current.getBoundingClientRect();
-      let left = rect.left;
-      if (left + PANEL_W2 > vw - 8) left = vw - PANEL_W2 - 8;
-      if (left < 8) left = 8;
-      let top = rect.bottom + 6;
-      if (top + PANEL_H2 > vh - 8) top = rect.top - PANEL_H2 - 6;
-      if (top < 8) top = 8;
-      setPanelPos({ top, left });
-      setOpen(true);
-    });
-  }
   function closePanel() {
     setOpen(false);
     setYearMenu(false);
     setMonthMenu(false);
   }
-  useEffect9(() => {
-    if (!open) return;
-    function handler(e) {
-      const inTrigger = triggerRef.current?.contains(e.target);
-      const inPanel = panelRef.current?.contains(e.target);
-      if (!inTrigger && !inPanel) closePanel();
-    }
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
   function prevMonth() {
     if (viewMonth === 0) {
       setViewMonth(11);
@@ -6673,7 +6834,7 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
               animate: { opacity: 1, y: 0 },
               exit: { opacity: 0, y: -4 },
               transition: { duration: 0.12 },
-              className: `absolute top-full left-0 z-[10000] mt-1 max-h-[220px] min-w-[130px] overflow-y-auto rounded-xl border border-border bg-popover py-1 ${elevation.popover}`,
+              className: `absolute top-full left-0 z-[10000] mt-1 max-h-[220px] min-w-[130px] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover py-1 ${elevation.popover}`,
               children: MONTHS.map((mn, mi) => /* @__PURE__ */ jsx65(
                 "button",
                 {
@@ -6714,7 +6875,7 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
               animate: { opacity: 1, y: 0 },
               exit: { opacity: 0, y: -4 },
               transition: { duration: 0.12 },
-              className: `absolute top-full left-0 z-[10000] mt-1 max-h-[200px] min-w-[90px] overflow-y-auto rounded-xl border border-border bg-popover py-1 ${elevation.popover}`,
+              className: `absolute top-full left-0 z-[10000] mt-1 max-h-[200px] min-w-[90px] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover py-1 ${elevation.popover}`,
               children: years.map((yr) => /* @__PURE__ */ jsx65(
                 "button",
                 {
@@ -6826,63 +6987,66 @@ function DatePicker({ value, onChange, placeholder = "Select date", className, m
       )
     ] })
   ] });
-  const panel = /* @__PURE__ */ jsx65(AnimatePresence, { children: open && /* @__PURE__ */ jsx65(
-    motion.div,
+  const panel = /* @__PURE__ */ jsx65(AnimatePresence, { children: open && /* @__PURE__ */ jsx65(PopoverPrimitive4.Portal, { forceMount: true, children: /* @__PURE__ */ jsx65(ScrollLockTakeover, { children: /* @__PURE__ */ jsx65(
+    PopoverPrimitive4.Content,
     {
-      ref: panelRef,
-      initial: { opacity: 0, scale: 0.97, y: -6 },
-      animate: { opacity: 1, scale: 1, y: 0 },
-      exit: { opacity: 0, scale: 0.97, y: -6 },
-      transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] },
-      className: cn(
-        "isolate rounded-2xl border border-border bg-popover text-popover-foreground select-none dark:shadow-black/40",
-        elevation.popover
-      ),
-      style: {
-        position: "fixed",
-        top: panelPos.top,
-        left: panelPos.left,
-        width: PANEL_W2,
-        zIndex: 2e4,
-        // A modal Radix Dialog sets `pointer-events: none` on <body> while
-        // it is open, and this panel is portaled to <body> — so without
-        // this every click on a day landed on nothing and the calendar
-        // looked frozen inside a Dialog or Drawer. Hit-testing is
-        // per-element, so re-enabling it here is enough; the page behind
-        // the dialog stays inert. The click still reaches the dialog's
-        // DismissableLayer through React's portal event propagation, so it
-        // is treated as inside and does not dismiss the dialog.
-        pointerEvents: "auto",
-        backgroundColor: "var(--popover)",
-        boxShadow: "0 16px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.07)"
-      },
-      children: /* @__PURE__ */ jsx65(ScrollLockTakeover, { children: withTime ? /* @__PURE__ */ jsx65(RemoveScroll2, { allowPinchZoom: true, children: body }) : body })
+      forceMount: true,
+      asChild: true,
+      side: "bottom",
+      align: "start",
+      sideOffset: 6,
+      collisionPadding: 8,
+      onOpenAutoFocus: (e) => e.preventDefault(),
+      children: /* @__PURE__ */ jsx65(
+        motion.div,
+        {
+          initial: { opacity: 0, scale: 0.97, y: -6 },
+          animate: { opacity: 1, scale: 1, y: 0 },
+          exit: { opacity: 0, scale: 0.97, y: -6 },
+          transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] },
+          className: cn(
+            "isolate rounded-2xl border border-border bg-popover text-popover-foreground select-none outline-none dark:shadow-black/40",
+            elevation.popover
+          ),
+          style: {
+            width: PANEL_W2,
+            zIndex: 2e4,
+            // A modal Radix Dialog sets `pointer-events: none` on <body>;
+            // Radix re-enables it on layers above the dialog, and this
+            // keeps it explicit for the panel either way.
+            pointerEvents: "auto",
+            backgroundColor: "var(--popover)",
+            boxShadow: "0 16px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.07)"
+          },
+          children: body
+        }
+      )
     }
-  ) });
+  ) }) }) });
   return /* @__PURE__ */ jsxs42("div", { className: cn("relative", className), children: [
     label && /* @__PURE__ */ jsx65("p", { className: "mb-2 text-sm font-medium text-foreground", children: label }),
-    /* @__PURE__ */ jsxs42(
-      "button",
-      {
-        ref: triggerRef,
-        type: "button",
-        onClick: () => open ? closePanel() : openPanel(),
-        className: cn(
-          // Same box as Input and Select (h-11, rounded-lg, px-4), so a date
-          // field sitting beside a text field lines up with it. It was h-12 /
-          // rounded-xl / px-5, which read as a different, larger control.
-          "flex h-11 min-h-11 w-full items-center gap-2.5 rounded-lg border border-border bg-card px-4 text-left text-[15px] transition-colors",
-          elevation.field,
-          open ? "border-ring ring-2 ring-ring/20" : "hover:border-muted-foreground/45"
-        ),
-        children: [
-          /* @__PURE__ */ jsx65(CalendarDays, { className: "size-[1.125rem] shrink-0 text-muted-foreground" }),
-          /* @__PURE__ */ jsx65("span", { className: cn("flex-1", value ? "text-foreground" : "text-muted-foreground"), children: value ? displayValue(value, withTime, showSecond) : placeholder }),
-          /* @__PURE__ */ jsx65(ChevronDown9, { className: cn("size-[1.125rem] shrink-0 text-muted-foreground transition-transform", open && "rotate-180") })
-        ]
-      }
-    ),
-    mounted && createPortal(panel, document.body)
+    /* @__PURE__ */ jsxs42(PopoverPrimitive4.Root, { open, onOpenChange: (next) => next ? setOpen(true) : closePanel(), children: [
+      /* @__PURE__ */ jsx65(PopoverPrimitive4.Trigger, { asChild: true, children: /* @__PURE__ */ jsxs42(
+        "button",
+        {
+          type: "button",
+          className: cn(
+            // Same box as Input and Select (h-11, rounded-lg, px-4), so a date
+            // field sitting beside a text field lines up with it. It was h-12 /
+            // rounded-xl / px-5, which read as a different, larger control.
+            "flex h-11 min-h-11 w-full items-center gap-2.5 rounded-lg border border-border bg-card px-4 text-left text-[15px] transition-colors",
+            elevation.field,
+            open ? "border-ring ring-2 ring-ring/20" : "hover:border-muted-foreground/45"
+          ),
+          children: [
+            /* @__PURE__ */ jsx65(CalendarDays, { className: "size-[1.125rem] shrink-0 text-muted-foreground" }),
+            /* @__PURE__ */ jsx65("span", { className: cn("flex-1", value ? "text-foreground" : "text-muted-foreground"), children: value ? displayValue(value, withTime, showSecond) : placeholder }),
+            /* @__PURE__ */ jsx65(ChevronDown9, { className: cn("size-[1.125rem] shrink-0 text-muted-foreground transition-transform", open && "rotate-180") })
+          ]
+        }
+      ) }),
+      panel
+    ] })
   ] });
 }
 
@@ -6930,7 +7094,6 @@ var InlineEdit = React43.forwardRef(
   }, ref) => {
     const [editing, setEditing] = React43.useState(false);
     const [draft, setDraft] = React43.useState(value);
-    const [hovered, setHovered] = React43.useState(false);
     const inputRef = React43.useRef(null);
     React43.useEffect(() => {
       if (!editing) setDraft(value);
@@ -7061,8 +7224,6 @@ var InlineEdit = React43.forwardRef(
         role: "button",
         tabIndex: disabled ? -1 : 0,
         "aria-label": value || placeholder,
-        onMouseEnter: () => setHovered(true),
-        onMouseLeave: () => setHovered(false),
         onClick: startEditing,
         onKeyDown: (e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -7071,7 +7232,7 @@ var InlineEdit = React43.forwardRef(
           }
         },
         className: cn(
-          "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[15px] leading-tight",
+          "group/inline-edit inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[15px] leading-tight",
           "transition-colors duration-pg-fast ease-pg-standard",
           !disabled && "hover:bg-muted cursor-text",
           disabled && "cursor-not-allowed opacity-50",
@@ -7084,7 +7245,9 @@ var InlineEdit = React43.forwardRef(
             {
               className: cn(
                 "size-3.5 shrink-0 text-muted-foreground transition-opacity duration-pg-fast ease-pg-standard",
-                hovered ? "opacity-100" : "opacity-0"
+                // Shown on hover and on keyboard focus, both from CSS. A
+                // tabbed-to field used to give no sign it could be edited.
+                "opacity-0 group-hover/inline-edit:opacity-100 group-focus-visible/inline-edit:opacity-100"
               ),
               "aria-hidden": true
             }
@@ -7098,12 +7261,12 @@ InlineEdit.displayName = "InlineEdit";
 
 // src/inline-dialog.tsx
 import * as React44 from "react";
-import * as PopoverPrimitive4 from "@radix-ui/react-popover";
+import * as PopoverPrimitive5 from "@radix-ui/react-popover";
 import { X as X9 } from "lucide-react";
 import { jsx as jsx68, jsxs as jsxs44 } from "react/jsx-runtime";
-var InlineDialog = PopoverPrimitive4.Root;
+var InlineDialog = PopoverPrimitive5.Root;
 InlineDialog.displayName = "InlineDialog";
-var InlineDialogTrigger = PopoverPrimitive4.Trigger;
+var InlineDialogTrigger = PopoverPrimitive5.Trigger;
 InlineDialogTrigger.displayName = "InlineDialogTrigger";
 function getArrowClasses(side) {
   const base = "absolute size-2 bg-card border border-border pointer-events-none";
@@ -7142,8 +7305,8 @@ var InlineDialogContent = React44.forwardRef(
     hideClose = false,
     children,
     ...props
-  }, ref) => /* @__PURE__ */ jsx68(PopoverPrimitive4.Portal, { children: /* @__PURE__ */ jsx68(ScrollLockTakeover, { children: /* @__PURE__ */ jsxs44(
-    PopoverPrimitive4.Content,
+  }, ref) => /* @__PURE__ */ jsx68(PopoverPrimitive5.Portal, { children: /* @__PURE__ */ jsx68(ScrollLockTakeover, { children: /* @__PURE__ */ jsxs44(
+    PopoverPrimitive5.Content,
     {
       ref,
       side,
@@ -7163,7 +7326,7 @@ var InlineDialogContent = React44.forwardRef(
       children: [
         /* @__PURE__ */ jsx68("span", { className: getArrowClasses(side), "aria-hidden": "true" }),
         !hideClose && /* @__PURE__ */ jsx68(
-          PopoverPrimitive4.Close,
+          PopoverPrimitive5.Close,
           {
             className: cn(
               "absolute right-2 top-2 z-10",
@@ -7201,6 +7364,7 @@ var variantProgressBar = {
   warning: "bg-amber-500",
   error: "bg-red-500"
 };
+var FLAG_COUNTDOWN_KEYFRAMES = "@keyframes flux-flag-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}";
 var variantIconColor = {
   info: "text-blue-500",
   success: "text-green-500",
@@ -7225,43 +7389,9 @@ var Flag = React45.forwardRef(
     actions,
     ...props
   }, ref) => {
-    const [progress, setProgress] = React45.useState(100);
-    const pausedRef = React45.useRef(false);
-    const startTimeRef = React45.useRef(null);
-    const elapsedRef = React45.useRef(0);
-    const rafRef = React45.useRef(null);
     const duration = autoDismiss === false ? null : autoDismiss;
-    React45.useEffect(() => {
-      if (duration === null) return;
-      const tick = (now) => {
-        if (pausedRef.current) {
-          startTimeRef.current = now;
-          rafRef.current = requestAnimationFrame(tick);
-          return;
-        }
-        if (startTimeRef.current === null) startTimeRef.current = now;
-        elapsedRef.current += now - startTimeRef.current;
-        startTimeRef.current = now;
-        const remaining = Math.max(0, duration - elapsedRef.current);
-        const pct = remaining / duration * 100;
-        setProgress(pct);
-        if (remaining <= 0) {
-          onDismiss?.();
-          return;
-        }
-        rafRef.current = requestAnimationFrame(tick);
-      };
-      rafRef.current = requestAnimationFrame(tick);
-      return () => {
-        if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-      };
-    }, [duration]);
-    const handleMouseEnter = () => {
-      pausedRef.current = true;
-    };
-    const handleMouseLeave = () => {
-      pausedRef.current = false;
-      startTimeRef.current = null;
+    const handleCountdownEnd = (e) => {
+      if (e.target === e.currentTarget) onDismiss?.();
     };
     const DefaultIcon = defaultIcons[variant];
     const renderedIcon = icon ?? /* @__PURE__ */ jsx69(DefaultIcon, { className: cn("size-4 shrink-0 mt-0.5", variantIconColor[variant]), "aria-hidden": true });
@@ -7272,10 +7402,8 @@ var Flag = React45.forwardRef(
         role: "alert",
         "aria-live": "assertive",
         "aria-atomic": "true",
-        onMouseEnter: handleMouseEnter,
-        onMouseLeave: handleMouseLeave,
         className: cn(
-          "relative w-80 overflow-hidden rounded-xl border border-border bg-card",
+          "group/flag relative w-80 overflow-hidden rounded-xl border border-border bg-card",
           elevation.popover,
           "border-l-4",
           variantBorder[variant],
@@ -7310,13 +7438,26 @@ var Flag = React45.forwardRef(
               children: /* @__PURE__ */ jsx69(X10, { className: "size-3.5", "aria-hidden": true })
             }
           ),
-          duration !== null && /* @__PURE__ */ jsx69("div", { className: "absolute bottom-0 left-0 right-0 h-0.5 bg-muted", children: /* @__PURE__ */ jsx69(
-            "div",
-            {
-              className: cn("h-full transition-none", variantProgressBar[variant]),
-              style: { width: `${progress}%` }
-            }
-          ) })
+          duration !== null && /* @__PURE__ */ jsxs45("div", { className: "absolute bottom-0 left-0 right-0 h-0.5 bg-muted", children: [
+            /* @__PURE__ */ jsx69("style", { children: FLAG_COUNTDOWN_KEYFRAMES }),
+            /* @__PURE__ */ jsx69(
+              "div",
+              {
+                onAnimationEnd: handleCountdownEnd,
+                className: cn(
+                  "h-full origin-left group-hover/flag:[animation-play-state:paused]",
+                  variantProgressBar[variant]
+                ),
+                style: {
+                  animationName: "flux-flag-countdown",
+                  animationDuration: `${duration}ms`,
+                  animationTimingFunction: "linear",
+                  animationFillMode: "forwards"
+                }
+              },
+              duration
+            )
+          ] })
         ]
       }
     );
@@ -7541,7 +7682,7 @@ function useBreakpoint() {
 
 // src/country-select.tsx
 import * as React47 from "react";
-import * as PopoverPrimitive5 from "@radix-ui/react-popover";
+import * as PopoverPrimitive6 from "@radix-ui/react-popover";
 import { Check as Check13, ChevronDown as ChevronDown10, Search as Search5 } from "lucide-react";
 import { Fragment as Fragment12, jsx as jsx71, jsxs as jsxs46 } from "react/jsx-runtime";
 var COUNTRIES = [
@@ -7607,8 +7748,8 @@ var CountrySelect = React47.forwardRef(
         setSearch("");
       }
     }, [open]);
-    return /* @__PURE__ */ jsxs46(PopoverPrimitive5.Root, { open, onOpenChange: setOpen, children: [
-      /* @__PURE__ */ jsx71(PopoverPrimitive5.Trigger, { asChild: true, children: /* @__PURE__ */ jsxs46(
+    return /* @__PURE__ */ jsxs46(PopoverPrimitive6.Root, { open, onOpenChange: setOpen, children: [
+      /* @__PURE__ */ jsx71(PopoverPrimitive6.Trigger, { asChild: true, children: /* @__PURE__ */ jsxs46(
         "button",
         {
           ref,
@@ -7644,8 +7785,8 @@ var CountrySelect = React47.forwardRef(
           ]
         }
       ) }),
-      /* @__PURE__ */ jsx71(PopoverPrimitive5.Portal, { children: /* @__PURE__ */ jsx71(ScrollLockTakeover, { children: /* @__PURE__ */ jsxs46(
-        PopoverPrimitive5.Content,
+      /* @__PURE__ */ jsx71(PopoverPrimitive6.Portal, { children: /* @__PURE__ */ jsx71(ScrollLockTakeover, { children: /* @__PURE__ */ jsxs46(
+        PopoverPrimitive6.Content,
         {
           align: "start",
           sideOffset: 6,
@@ -7738,7 +7879,7 @@ CountrySelect.displayName = "CountrySelect";
 // src/icon-button.tsx
 import { Loader2 as Loader22 } from "lucide-react";
 import { forwardRef as forwardRef50 } from "react";
-import { jsx as jsx72 } from "react/jsx-runtime";
+import { jsx as jsx72, jsxs as jsxs47 } from "react/jsx-runtime";
 var variantClasses3 = {
   primary: `bg-primary text-primary-foreground border border-primary ${elevation.control} hover:bg-[var(--primary-hover)]`,
   secondary: `bg-muted text-foreground border border-border ${elevation.control} hover:bg-muted/85 dark:bg-muted/35 dark:text-foreground dark:border-border dark:hover:bg-muted/55`,
@@ -7776,14 +7917,14 @@ var IconButton = forwardRef50(
     disabled,
     children,
     "aria-label": ariaLabel,
+    tooltip,
     ...props
   }, ref) => {
-    return /* @__PURE__ */ jsx72(
+    const button = /* @__PURE__ */ jsx72(
       "button",
       {
         ref,
         "aria-label": ariaLabel,
-        title: ariaLabel,
         disabled: disabled || isLoading,
         className: cn(
           "inline-flex shrink-0 items-center justify-center font-medium",
@@ -7799,16 +7940,31 @@ var IconButton = forwardRef50(
         children: isLoading ? /* @__PURE__ */ jsx72(Loader22, { className: cn("animate-spin", iconSizeClasses[size]) }) : children
       }
     );
+    const label = tooltip ?? ariaLabel;
+    const skipUnlessFocusVisible = (event) => {
+      if (!isFocusVisible(event.currentTarget)) event.preventDefault();
+    };
+    if (label === false || label === "" || label == null) return button;
+    return /* @__PURE__ */ jsx72(TooltipProvider, { delayDuration: 200, children: /* @__PURE__ */ jsxs47(Tooltip, { children: [
+      /* @__PURE__ */ jsx72(TooltipTrigger, { asChild: true, onFocus: skipUnlessFocusVisible, children: button }),
+      /* @__PURE__ */ jsx72(TooltipContent, { children: label })
+    ] }) });
   }
 );
 IconButton.displayName = "IconButton";
+function isFocusVisible(element) {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
 
 // src/time-picker.tsx
 import * as React48 from "react";
-import { createPortal as createPortal2 } from "react-dom";
-import { RemoveScroll as RemoveScroll3 } from "react-remove-scroll";
+import * as PopoverPrimitive7 from "@radix-ui/react-popover";
 import { Clock as Clock2, ChevronDown as ChevronDown11, X as X11 } from "lucide-react";
-import { Fragment as Fragment13, jsx as jsx73, jsxs as jsxs47 } from "react/jsx-runtime";
+import { Fragment as Fragment13, jsx as jsx73, jsxs as jsxs48 } from "react/jsx-runtime";
 function pad2(n) {
   return String(n).padStart(2, "0");
 }
@@ -7880,7 +8036,7 @@ function ScrollColumn({
       scrollToIndex(clamped, "smooth");
     }, 80);
   }
-  return /* @__PURE__ */ jsxs47("div", { className: "relative flex flex-col items-center", style: { width: 64 }, children: [
+  return /* @__PURE__ */ jsxs48("div", { className: "relative flex flex-col items-center", style: { width: 64 }, children: [
     /* @__PURE__ */ jsx73(
       "div",
       {
@@ -7892,12 +8048,12 @@ function ScrollColumn({
         }
       }
     ),
-    /* @__PURE__ */ jsxs47(
+    /* @__PURE__ */ jsxs48(
       "div",
       {
         ref: containerRef,
         onScroll: handleScroll,
-        className: "relative z-10 overflow-y-scroll",
+        className: "relative z-10 overflow-y-scroll overscroll-contain",
         style: {
           height: VISIBLE * ITEM_H,
           scrollSnapType: "y mandatory",
@@ -7935,7 +8091,6 @@ function ScrollColumn({
   ] });
 }
 var PANEL_W = 224;
-var PANEL_H = 220;
 var TimePicker = React48.forwardRef(
   ({
     value,
@@ -7970,41 +8125,6 @@ var TimePicker = React48.forwardRef(
       }
     }, [value]);
     const [open, setOpen] = React48.useState(false);
-    const [panelPos, setPanelPos] = React48.useState({ top: 0, left: 0 });
-    const [mounted, setMounted] = React48.useState(false);
-    const triggerRef = React48.useRef(null);
-    const panelRef = React48.useRef(null);
-    React48.useEffect(() => {
-      setMounted(true);
-    }, []);
-    function openPanel() {
-      if (disabled) return;
-      const el = triggerRef.current;
-      if (!el) return;
-      el.scrollIntoView({ block: "nearest", behavior: "auto" });
-      requestAnimationFrame(() => {
-        if (!triggerRef.current) return;
-        const rect = triggerRef.current.getBoundingClientRect();
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        let left = rect.left;
-        if (left + PANEL_W > vw - 8) left = vw - PANEL_W - 8;
-        let top = rect.bottom + 6;
-        if (top + PANEL_H > vh - 8) top = rect.top - PANEL_H - 6;
-        setPanelPos({ top, left });
-        setOpen(true);
-      });
-    }
-    React48.useEffect(() => {
-      if (!open) return;
-      function handler(e) {
-        const inTrigger = triggerRef.current?.contains(e.target);
-        const inPanel = panelRef.current?.contains(e.target);
-        if (!inTrigger && !inPanel) setOpen(false);
-      }
-      document.addEventListener("mousedown", handler);
-      return () => document.removeEventListener("mousedown", handler);
-    }, [open]);
     function emitChange(h, m, p) {
       let h24 = h;
       if (!use24Hour) {
@@ -8031,32 +8151,33 @@ var TimePicker = React48.forwardRef(
       e.stopPropagation();
       onValueChange("");
     }
-    const panel = open ? /* @__PURE__ */ jsx73(RemoveScroll3, { allowPinchZoom: true, children: /* @__PURE__ */ jsxs47(
-      "div",
+    const panel = /* @__PURE__ */ jsxs48(
+      PopoverContent,
       {
-        ref: panelRef,
+        align: "start",
+        side: "bottom",
+        sideOffset: 6,
+        collisionPadding: 8,
+        onOpenAutoFocus: (e) => e.preventDefault(),
         className: cn(
-          "isolate rounded-xl border border-border bg-popover text-popover-foreground",
-          elevation.popover,
-          "flex flex-col gap-0"
+          "isolate w-auto rounded-xl p-0",
+          "flex flex-col gap-0",
+          // The PopoverContent fade would change how the panel opens.
+          "transition-none"
         ),
         style: {
-          position: "fixed",
-          top: panelPos.top,
-          left: panelPos.left,
           width: PANEL_W,
           zIndex: 2e4,
           // See DatePicker: a modal Radix Dialog puts `pointer-events: none`
-          // on <body>, which this portaled panel would otherwise inherit —
-          // the columns rendered but no row could be clicked.
+          // on <body>.
           pointerEvents: "auto"
         },
         children: [
-          /* @__PURE__ */ jsxs47("div", { className: "flex items-center gap-1.5 border-b border-border px-4 py-2.5", children: [
+          /* @__PURE__ */ jsxs48("div", { className: "flex items-center gap-1.5 border-b border-border px-4 py-2.5", children: [
             /* @__PURE__ */ jsx73(Clock2, { className: "size-3.5 text-muted-foreground" }),
             /* @__PURE__ */ jsx73("span", { className: "text-[13px] font-medium text-muted-foreground", children: value ? displayTime2(value, use24Hour) : "\u2014" })
           ] }),
-          /* @__PURE__ */ jsxs47(
+          /* @__PURE__ */ jsxs48(
             "div",
             {
               className: "flex items-center justify-around px-2 pt-2 pb-0.5",
@@ -8068,7 +8189,7 @@ var TimePicker = React48.forwardRef(
               ]
             }
           ),
-          /* @__PURE__ */ jsxs47("div", { className: "flex items-center justify-around px-2 pb-3", children: [
+          /* @__PURE__ */ jsxs48("div", { className: "flex items-center justify-around px-2 pb-3", children: [
             /* @__PURE__ */ jsx73(
               ScrollColumn,
               {
@@ -8090,7 +8211,7 @@ var TimePicker = React48.forwardRef(
                 getKey: (m) => m
               }
             ),
-            !use24Hour && /* @__PURE__ */ jsxs47(Fragment13, { children: [
+            !use24Hour && /* @__PURE__ */ jsxs48(Fragment13, { children: [
               /* @__PURE__ */ jsx73("div", { className: "w-px self-stretch bg-border mx-1" }),
               /* @__PURE__ */ jsx73(
                 ScrollColumn,
@@ -8106,61 +8227,57 @@ var TimePicker = React48.forwardRef(
           ] })
         ]
       }
-    ) }) : null;
-    function mergeRef(el) {
-      triggerRef.current = el;
-      if (typeof ref === "function") ref(el);
-      else if (ref) ref.current = el;
-    }
-    return /* @__PURE__ */ jsxs47("div", { className: cn("relative", className), children: [
+    );
+    return /* @__PURE__ */ jsxs48("div", { className: cn("relative", className), children: [
       label && /* @__PURE__ */ jsx73("p", { className: "mb-1.5 text-sm font-medium text-foreground", children: label }),
-      /* @__PURE__ */ jsxs47(
-        "button",
-        {
-          ref: mergeRef,
-          type: "button",
-          disabled,
-          onClick: () => open ? setOpen(false) : openPanel(),
-          className: cn(
-            "flex h-11 min-h-11 w-full items-center gap-3 rounded-lg border border-border bg-card px-4 text-left text-[15px]",
-            elevation.field,
-            "transition-colors duration-150",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35",
-            open && "border-ring ring-2 ring-ring/35",
-            !open && !disabled && "hover:border-muted-foreground/45",
-            disabled && "cursor-not-allowed opacity-50"
-          ),
-          children: [
-            /* @__PURE__ */ jsx73(Clock2, { className: "size-[1.0625rem] shrink-0 text-muted-foreground" }),
-            /* @__PURE__ */ jsx73(
-              "span",
-              {
-                className: cn(
-                  "flex-1 truncate",
-                  value ? "text-foreground" : "text-muted-foreground"
-                ),
-                children: value ? displayTime2(value, use24Hour) : placeholder
-              }
+      /* @__PURE__ */ jsxs48(PopoverPrimitive7.Root, { open, onOpenChange: (next) => setOpen(next && !disabled), children: [
+        /* @__PURE__ */ jsx73(PopoverPrimitive7.Trigger, { asChild: true, children: /* @__PURE__ */ jsxs48(
+          "button",
+          {
+            ref,
+            type: "button",
+            disabled,
+            className: cn(
+              "flex h-11 min-h-11 w-full items-center gap-3 rounded-lg border border-border bg-card px-4 text-left text-[15px]",
+              elevation.field,
+              "transition-colors duration-150",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35",
+              open && "border-ring ring-2 ring-ring/35",
+              !open && !disabled && "hover:border-muted-foreground/45",
+              disabled && "cursor-not-allowed opacity-50"
             ),
-            value && !disabled ? /* @__PURE__ */ jsx73(
-              X11,
-              {
-                className: "size-3.5 shrink-0 text-muted-foreground hover:text-foreground transition-colors duration-150",
-                onClick: handleClear
-              }
-            ) : /* @__PURE__ */ jsx73(
-              ChevronDown11,
-              {
-                className: cn(
-                  "size-[1.0625rem] shrink-0 text-muted-foreground transition-transform duration-150",
-                  open && "rotate-180"
-                )
-              }
-            )
-          ]
-        }
-      ),
-      mounted && panel && createPortal2(/* @__PURE__ */ jsx73(ScrollLockTakeover, { children: panel }), document.body)
+            children: [
+              /* @__PURE__ */ jsx73(Clock2, { className: "size-[1.0625rem] shrink-0 text-muted-foreground" }),
+              /* @__PURE__ */ jsx73(
+                "span",
+                {
+                  className: cn(
+                    "flex-1 truncate",
+                    value ? "text-foreground" : "text-muted-foreground"
+                  ),
+                  children: value ? displayTime2(value, use24Hour) : placeholder
+                }
+              ),
+              value && !disabled ? /* @__PURE__ */ jsx73(
+                X11,
+                {
+                  className: "size-3.5 shrink-0 text-muted-foreground hover:text-foreground transition-colors duration-150",
+                  onClick: handleClear
+                }
+              ) : /* @__PURE__ */ jsx73(
+                ChevronDown11,
+                {
+                  className: cn(
+                    "size-[1.0625rem] shrink-0 text-muted-foreground transition-transform duration-150",
+                    open && "rotate-180"
+                  )
+                }
+              )
+            ]
+          }
+        ) }),
+        panel
+      ] })
     ] });
   }
 );
@@ -8168,7 +8285,7 @@ TimePicker.displayName = "TimePicker";
 
 // src/heading.tsx
 import * as React49 from "react";
-import { jsx as jsx74, jsxs as jsxs48 } from "react/jsx-runtime";
+import { jsx as jsx74, jsxs as jsxs49 } from "react/jsx-runtime";
 var headingSizeClasses = {
   xs: "text-sm font-semibold",
   sm: "text-base font-semibold",
@@ -8286,7 +8403,7 @@ var MetricText = React49.forwardRef(
     children,
     ...props
   }, ref) => {
-    return /* @__PURE__ */ jsxs48(
+    return /* @__PURE__ */ jsxs49(
       "span",
       {
         ref,
@@ -8409,10 +8526,10 @@ import {
   forwardRef as forwardRef55,
   useCallback as useCallback11,
   useContext as useContext3,
-  useEffect as useEffect16,
-  useId as useId2,
+  useEffect as useEffect15,
+  useId as useId3,
   useMemo as useMemo11,
-  useRef as useRef16,
+  useRef as useRef15,
   useState as useState23
 } from "react";
 import {
@@ -8510,7 +8627,7 @@ function formatMonthLabel(monthKey2) {
 }
 
 // src/filter-chips.tsx
-import { Fragment as Fragment14, jsx as jsx77, jsxs as jsxs49 } from "react/jsx-runtime";
+import { Fragment as Fragment14, jsx as jsx77, jsxs as jsxs50 } from "react/jsx-runtime";
 var POPOVER_FIT = "flex max-h-[var(--radix-popover-content-available-height)] flex-col overflow-hidden";
 var FILTER_SCROLL_AREA = "min-h-0 flex-1 overflow-y-auto";
 var FilterChipGroupContext = createContext4(null);
@@ -8519,9 +8636,9 @@ function FilterChipGroup({
   className
 }) {
   const [openKey, setOpenKey] = useState23(null);
-  const openKeyRef = useRef16(null);
-  const frameRef = useRef16(null);
-  const handoffFromRef = useRef16(null);
+  const openKeyRef = useRef15(null);
+  const frameRef = useRef15(null);
+  const handoffFromRef = useRef15(null);
   const apply = useCallback11((next) => {
     openKeyRef.current = next;
     setOpenKey(next);
@@ -8549,7 +8666,7 @@ function FilterChipGroup({
     },
     [apply]
   );
-  useEffect16(
+  useEffect15(
     () => () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     },
@@ -8655,7 +8772,7 @@ function FilterChipActions({
   applyDisabled,
   hideClear
 }) {
-  return /* @__PURE__ */ jsxs49(
+  return /* @__PURE__ */ jsxs50(
     "div",
     {
       className: cn(
@@ -8707,7 +8824,7 @@ function FilterChip({
     open: controlledOpen,
     onOpenChange: controlledOnOpenChange
   });
-  return /* @__PURE__ */ jsxs49(
+  return /* @__PURE__ */ jsxs50(
     Popover,
     {
       open,
@@ -8716,7 +8833,7 @@ function FilterChip({
         if (next) onOpen?.();
       },
       children: [
-        /* @__PURE__ */ jsxs49(FilterChipShell, { active, children: [
+        /* @__PURE__ */ jsxs50(FilterChipShell, { active, children: [
           active && onClear ? /* @__PURE__ */ jsx77(
             FilterChipClearButton,
             {
@@ -8775,7 +8892,7 @@ function SelectFilterChip({
   const toggle = (value) => setDraft(
     (prev) => prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
   );
-  return /* @__PURE__ */ jsxs49(
+  return /* @__PURE__ */ jsxs50(
     FilterChip,
     {
       chipKey: key,
@@ -8845,7 +8962,7 @@ function FilterChipPanel({
   onInvertChange,
   invertLabel
 }) {
-  return /* @__PURE__ */ jsxs49("div", { className: "flex min-h-0 w-60 flex-1 flex-col", children: [
+  return /* @__PURE__ */ jsxs50("div", { className: "flex min-h-0 w-60 flex-1 flex-col", children: [
     query !== void 0 ? /* @__PURE__ */ jsx77("div", { className: "shrink-0 border-b border-border p-2", children: /* @__PURE__ */ jsx77(
       Input,
       {
@@ -8855,7 +8972,7 @@ function FilterChipPanel({
         className: "h-8 text-[12.5px]"
       }
     ) }) : null,
-    /* @__PURE__ */ jsx77("div", { className: cn("max-h-64 space-y-0.5 p-2", FILTER_SCROLL_AREA), children: options.length === 0 ? /* @__PURE__ */ jsx77("p", { className: "px-1 py-4 text-center text-[12.5px] text-muted-foreground", children: emptyText ?? "No matches" }) : options.map((option) => /* @__PURE__ */ jsxs49(
+    /* @__PURE__ */ jsx77("div", { className: cn("max-h-64 space-y-0.5 p-2", FILTER_SCROLL_AREA), children: options.length === 0 ? /* @__PURE__ */ jsx77("p", { className: "px-1 py-4 text-center text-[12.5px] text-muted-foreground", children: emptyText ?? "No matches" }) : options.map((option) => /* @__PURE__ */ jsxs50(
       "label",
       {
         className: "flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-[12.5px] text-foreground hover:bg-muted/50",
@@ -8874,7 +8991,7 @@ function FilterChipPanel({
       },
       option.value
     )) }),
-    invert !== void 0 ? /* @__PURE__ */ jsxs49("label", { className: "flex shrink-0 cursor-pointer items-center gap-2 border-t border-border px-3 py-2 text-[12.5px] text-foreground", children: [
+    invert !== void 0 ? /* @__PURE__ */ jsxs50("label", { className: "flex shrink-0 cursor-pointer items-center gap-2 border-t border-border px-3 py-2 text-[12.5px] text-foreground", children: [
       /* @__PURE__ */ jsx77(
         Checkbox,
         {
@@ -8912,7 +9029,7 @@ function SingleSelectFilterChip({
       open: chip.open,
       onOpenChange: chip.onOpenChange,
       onClear: clearable ? () => onChange("") : void 0,
-      children: /* @__PURE__ */ jsx77("div", { className: cn("max-h-64 w-52 p-1.5", FILTER_SCROLL_AREA), children: options.map((option) => /* @__PURE__ */ jsxs49(
+      children: /* @__PURE__ */ jsx77("div", { className: cn("max-h-64 w-52 p-1.5", FILTER_SCROLL_AREA), children: options.map((option) => /* @__PURE__ */ jsxs50(
         Button,
         {
           type: "button",
@@ -9005,7 +9122,7 @@ function RangeEndTab({
         "h-auto min-w-0 justify-start rounded-md border px-2.5 py-1.5 text-left",
         active ? "border-primary/60 bg-primary/5 hover:bg-primary/5" : "border-border"
       ),
-      children: /* @__PURE__ */ jsxs49("span", { className: "flex min-w-0 flex-col items-start gap-0.5", children: [
+      children: /* @__PURE__ */ jsxs50("span", { className: "flex min-w-0 flex-col items-start gap-0.5", children: [
         /* @__PURE__ */ jsx77(
           "span",
           {
@@ -9117,7 +9234,7 @@ function DateRangeFilterChip({
     setRelativeDraft(relative);
     chip.onOpenChange(false);
   };
-  return /* @__PURE__ */ jsxs49(
+  return /* @__PURE__ */ jsxs50(
     FilterChip,
     {
       chipKey,
@@ -9140,7 +9257,7 @@ function DateRangeFilterChip({
         setRelativeDraft(EMPTY_RELATIVE_RANGE);
       },
       children: [
-        /* @__PURE__ */ jsxs49(
+        /* @__PURE__ */ jsxs50(
           "div",
           {
             className: cn(
@@ -9154,13 +9271,13 @@ function DateRangeFilterChip({
                 {
                   value: mode,
                   onValueChange: (v) => setMode(v),
-                  children: /* @__PURE__ */ jsxs49(TabsList, { className: "w-full", children: [
+                  children: /* @__PURE__ */ jsxs50(TabsList, { className: "w-full", children: [
                     /* @__PURE__ */ jsx77(TabsTrigger, { value: "absolute", className: "flex-1", children: "Date range" }),
                     /* @__PURE__ */ jsx77(TabsTrigger, { value: "relative", className: "flex-1", children: "Last\u2026" })
                   ] })
                 }
               ) : null,
-              isRelative ? /* @__PURE__ */ jsx77("div", { className: "grid grid-cols-2 gap-2", children: RELATIVE_UNITS.map((unit) => /* @__PURE__ */ jsxs49("label", { className: "space-y-1.5", children: [
+              isRelative ? /* @__PURE__ */ jsx77("div", { className: "grid grid-cols-2 gap-2", children: RELATIVE_UNITS.map((unit) => /* @__PURE__ */ jsxs50("label", { className: "space-y-1.5", children: [
                 /* @__PURE__ */ jsx77("span", { className: "text-[11px] font-medium text-muted-foreground", children: unit.label }),
                 /* @__PURE__ */ jsx77(
                   Input,
@@ -9177,8 +9294,8 @@ function DateRangeFilterChip({
                     className: "h-8 text-[12.5px]"
                   }
                 )
-              ] }, unit.key)) }) : /* @__PURE__ */ jsxs49(Fragment14, { children: [
-                withTime ? /* @__PURE__ */ jsxs49("div", { className: "grid grid-cols-2 gap-2", children: [
+              ] }, unit.key)) }) : /* @__PURE__ */ jsxs50(Fragment14, { children: [
+                withTime ? /* @__PURE__ */ jsxs50("div", { className: "grid grid-cols-2 gap-2", children: [
                   /* @__PURE__ */ jsx77(
                     RangeEndTab,
                     {
@@ -9200,7 +9317,7 @@ function DateRangeFilterChip({
                     }
                   )
                 ] }) : null,
-                /* @__PURE__ */ jsxs49("div", { className: "flex items-start gap-2", children: [
+                /* @__PURE__ */ jsxs50("div", { className: "flex items-start gap-2", children: [
                   /* @__PURE__ */ jsx77("div", { className: "w-[296px] shrink-0", children: /* @__PURE__ */ jsx77(
                     Calendar,
                     {
@@ -9232,7 +9349,7 @@ function DateRangeFilterChip({
                       );
                     };
                     const pm = h >= 12;
-                    return /* @__PURE__ */ jsxs49(Fragment14, { children: [
+                    return /* @__PURE__ */ jsxs50(Fragment14, { children: [
                       /* @__PURE__ */ jsx77(
                         TimeColumn,
                         {
@@ -9331,7 +9448,7 @@ function MonthRangeFilterChip({
     setAwaitingEnd(false);
   };
   const summary = `${formatMonthLabel(draft.start)} \u2013 ${formatMonthLabel(draft.end)}`;
-  return /* @__PURE__ */ jsxs49(
+  return /* @__PURE__ */ jsxs50(
     Popover,
     {
       open: chip.open,
@@ -9351,14 +9468,14 @@ function MonthRangeFilterChip({
             active: true
           }
         ) }) }),
-        /* @__PURE__ */ jsxs49(
+        /* @__PURE__ */ jsxs50(
           PopoverContent,
           {
             align: "end",
             className: "w-60 p-3",
             onCloseAutoFocus: chip.onCloseAutoFocus,
             children: [
-              /* @__PURE__ */ jsxs49("div", { className: "flex items-center justify-between", children: [
+              /* @__PURE__ */ jsxs50("div", { className: "flex items-center justify-between", children: [
                 /* @__PURE__ */ jsx77(
                   IconButton,
                   {
@@ -9389,7 +9506,7 @@ function MonthRangeFilterChip({
                 const isEdge = monthValue === draft.start || monthValue === draft.end;
                 const isBetween = monthValue > draft.start && monthValue < draft.end;
                 const hasData = monthsWithData.has(monthValue);
-                return /* @__PURE__ */ jsxs49(
+                return /* @__PURE__ */ jsxs50(
                   Button,
                   {
                     type: "button",
@@ -9430,7 +9547,7 @@ function MonthRangeFilterChip({
                 }
               ),
               /* @__PURE__ */ jsx77(Separator, { className: "my-2" }),
-              /* @__PURE__ */ jsxs49("div", { className: "flex items-center justify-between gap-2", children: [
+              /* @__PURE__ */ jsxs50("div", { className: "flex items-center justify-between gap-2", children: [
                 /* @__PURE__ */ jsx77(
                   Button,
                   {
@@ -9484,7 +9601,7 @@ function TextFilterChip({
     onChange(draft.trim());
     chip.onOpenChange(false);
   };
-  return /* @__PURE__ */ jsxs49(
+  return /* @__PURE__ */ jsxs50(
     FilterChip,
     {
       chipKey: key,
@@ -9499,7 +9616,7 @@ function TextFilterChip({
         setDraft("");
       },
       children: [
-        /* @__PURE__ */ jsxs49("div", { className: "w-64 space-y-1.5 p-3", children: [
+        /* @__PURE__ */ jsxs50("div", { className: "w-64 space-y-1.5 p-3", children: [
           /* @__PURE__ */ jsx77("p", { className: "text-[11px] font-medium text-muted-foreground", children: fieldLabel ?? `${label} contains` }),
           /* @__PURE__ */ jsx77(
             Input,
@@ -9550,7 +9667,7 @@ function NumberRangeFilterChip({
   const [draft, setDraft] = useState23(value);
   const isActive = !!(value.min || value.max);
   const inverted = !!draft.min && !!draft.max && Number(draft.min) > Number(draft.max);
-  return /* @__PURE__ */ jsxs49(
+  return /* @__PURE__ */ jsxs50(
     FilterChip,
     {
       chipKey,
@@ -9565,10 +9682,10 @@ function NumberRangeFilterChip({
         setDraft({ min: "", max: "" });
       },
       children: [
-        /* @__PURE__ */ jsxs49("div", { className: "w-56 space-y-3 p-3", children: [
-          ["min", "max"].map((end) => /* @__PURE__ */ jsxs49("label", { className: "block space-y-1", children: [
+        /* @__PURE__ */ jsxs50("div", { className: "w-56 space-y-3 p-3", children: [
+          ["min", "max"].map((end) => /* @__PURE__ */ jsxs50("label", { className: "block space-y-1", children: [
             /* @__PURE__ */ jsx77("span", { className: "text-[11px] font-medium capitalize text-muted-foreground", children: end }),
-            /* @__PURE__ */ jsxs49("div", { className: "relative", children: [
+            /* @__PURE__ */ jsxs50("div", { className: "relative", children: [
               prefix ? /* @__PURE__ */ jsx77("span", { className: "pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[12.5px] text-muted-foreground", children: prefix }) : null,
               /* @__PURE__ */ jsx77(
                 Input,
@@ -9622,8 +9739,8 @@ function AddFilterMenu({
   });
   const [query, setQuery] = useState23("");
   const [storedCursor, setCursor] = useState23(0);
-  const listRef = useRef16(null);
-  const listId = useId2();
+  const listRef = useRef15(null);
+  const listId = useId3();
   const q = query.trim().toLowerCase();
   const rows = useMemo11(() => {
     const out = [];
@@ -9668,7 +9785,7 @@ function AddFilterMenu({
     [rows]
   );
   const cursor = selectable.includes(storedCursor) ? storedCursor : selectable[0] ?? -1;
-  useEffect16(() => {
+  useEffect15(() => {
     if (cursor < 0) return;
     listRef.current?.querySelector(`[data-row-index="${cursor}"]`)?.scrollIntoView({ block: "nearest" });
   }, [cursor]);
@@ -9712,7 +9829,7 @@ function AddFilterMenu({
     }
   };
   const activeCount = filters.filter((f) => (f.activeCount ?? 0) > 0).length;
-  return /* @__PURE__ */ jsxs49(
+  return /* @__PURE__ */ jsxs50(
     Popover,
     {
       open,
@@ -9730,7 +9847,7 @@ function AddFilterMenu({
             "aria-label": activeCount > 0 ? `${label}. ${activeCount} filters applied.` : label
           }
         ) }) }),
-        /* @__PURE__ */ jsxs49(
+        /* @__PURE__ */ jsxs50(
           PopoverContent,
           {
             align,
@@ -9738,7 +9855,7 @@ function AddFilterMenu({
             onKeyDown,
             onCloseAutoFocus,
             children: [
-              /* @__PURE__ */ jsxs49("div", { className: "flex h-10 shrink-0 items-center gap-2 border-b border-border px-3", children: [
+              /* @__PURE__ */ jsxs50("div", { className: "flex h-10 shrink-0 items-center gap-2 border-b border-border px-3", children: [
                 /* @__PURE__ */ jsx77(
                   Search6,
                   {
@@ -9766,7 +9883,7 @@ function AddFilterMenu({
                   id: listId,
                   role: "listbox",
                   className: cn("max-h-80 p-1", FILTER_SCROLL_AREA),
-                  children: rows.length === 0 ? /* @__PURE__ */ jsxs49("p", { className: "px-2 py-6 text-center text-[12.5px] text-muted-foreground", children: [
+                  children: rows.length === 0 ? /* @__PURE__ */ jsxs50("p", { className: "px-2 py-6 text-center text-[12.5px] text-muted-foreground", children: [
                     "Nothing matches \u201C",
                     query,
                     "\u201D."
@@ -9791,11 +9908,11 @@ function AddFilterMenu({
                           "flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-foreground",
                           i === cursor && "bg-muted"
                         ),
-                        children: row.kind === "value" ? /* @__PURE__ */ jsxs49(Fragment14, { children: [
+                        children: row.kind === "value" ? /* @__PURE__ */ jsxs50(Fragment14, { children: [
                           row.option.icon,
                           /* @__PURE__ */ jsx77("span", { className: "min-w-0 flex-1 truncate", children: row.option.label }),
                           /* @__PURE__ */ jsx77("span", { className: "shrink-0 text-[11px] text-muted-foreground", children: row.filter.label })
-                        ] }) : /* @__PURE__ */ jsxs49(Fragment14, { children: [
+                        ] }) : /* @__PURE__ */ jsxs50(Fragment14, { children: [
                           /* @__PURE__ */ jsx77("span", { className: "min-w-0 flex-1 truncate", children: row.filter.label }),
                           row.filter.activeCount ? /* @__PURE__ */ jsx77("span", { className: "shrink-0 rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold tabular-nums text-primary", children: row.filter.activeCount }) : null,
                           visibleKeys.includes(row.filter.key) ? /* @__PURE__ */ jsx77(
@@ -9828,12 +9945,17 @@ function FilterToolbar({
   return (
     // `items-start` keeps the actions level with the FIRST line once the chips
     // wrap onto a second.
-    /* @__PURE__ */ jsxs49("div", { className: cn("flex items-start gap-2", className), children: [
-      /* @__PURE__ */ jsxs49("div", { className: "flex min-w-0 flex-1 flex-wrap items-center gap-2", children: [
-        search,
+    /* @__PURE__ */ jsxs50("div", { className: cn("flex items-start gap-2 max-sm:flex-wrap", className), children: [
+      /* @__PURE__ */ jsxs50("div", { className: "flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full", children: [
+        search ? /* @__PURE__ */ jsx77("div", { className: "contents max-sm:block max-sm:w-full max-sm:[&>*]:w-full", children: search }) : null,
         chips ? /* @__PURE__ */ jsx77(FilterChipGroup, { className: "contents", children: chips }) : null
       ] }),
-      actions ? /* @__PURE__ */ jsx77("div", { className: "flex min-h-8 shrink-0 items-center gap-2", children: actions }) : null
+      actions ? (
+        // Below sm the actions take their own full-width line, so they wrap
+        // inside it; shrink-0 alone kept the line as wide as all its buttons,
+        // and three wide ones ran off a phone.
+        /* @__PURE__ */ jsx77("div", { className: "flex min-h-8 shrink-0 flex-wrap items-center gap-2 max-sm:basis-full", children: actions })
+      ) : null
     ] })
   );
 }
@@ -9860,7 +9982,7 @@ function ToolbarButton({
 
 // src/calendar-date-chip.tsx
 import { useState as useState24 } from "react";
-import { jsx as jsx78, jsxs as jsxs50 } from "react/jsx-runtime";
+import { jsx as jsx78, jsxs as jsxs51 } from "react/jsx-runtime";
 var PICK_MODES = [
   { value: "single", label: "Single date" },
   { value: "range", label: "Date range" }
@@ -9940,7 +10062,7 @@ function CalendarDateFilterChip({
     chip.onOpenChange(false);
   };
   const hasDraft = !!presetDraft || !!singleDate || !!range?.from;
-  return /* @__PURE__ */ jsxs50(
+  return /* @__PURE__ */ jsxs51(
     FilterChip,
     {
       chipKey: key,
@@ -9952,7 +10074,7 @@ function CalendarDateFilterChip({
       onOpen: reseed,
       onClear: clearable ? clear : void 0,
       children: [
-        /* @__PURE__ */ jsxs50("div", { className: "w-auto p-3", children: [
+        /* @__PURE__ */ jsxs51("div", { className: "w-auto p-3", children: [
           presets?.length ? /* @__PURE__ */ jsx78("div", { className: "mb-3 flex flex-wrap gap-1.5", children: presets.map((p) => /* @__PURE__ */ jsx78(
             Button,
             {
@@ -10210,6 +10332,8 @@ export {
   RadioGroup,
   RadioGroupItem,
   RotatingSearchInput,
+  SCROLL_FADE_CSS,
+  SCROLL_FADE_X_CLASSES,
   ScrollArea,
   ScrollBar,
   ScrollLockTakeover,
@@ -10294,6 +10418,7 @@ export {
   useFilterChipState,
   useFlagGroup,
   useForm,
+  useScrollFade,
   useSpotlight
 };
 //# sourceMappingURL=index.js.map

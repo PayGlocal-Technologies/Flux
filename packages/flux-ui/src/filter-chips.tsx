@@ -2210,6 +2210,12 @@ export function AddFilterMenu({
  *
  * Wraps its chips in a {@link FilterChipGroup}, so a toolbar built with it gets
  * the one-open-at-a-time behaviour without opting in.
+ *
+ * Below sm the actions move to their own line under the filters. Kept beside
+ * them on a phone, the actions (often Refresh, Columns and Report, about
+ * 280px) left the filters about 70px: the search shrank to a stub and every
+ * chip wrapped onto its own line. There the search also spans the full width,
+ * and the actions line does too, so its buttons wrap inside it.
  */
 export function FilterToolbar({
   search,
@@ -2225,9 +2231,9 @@ export function FilterToolbar({
   return (
     // `items-start` keeps the actions level with the FIRST line once the chips
     // wrap onto a second.
-    <div className={cn("flex items-start gap-2", className)}>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        {search}
+    <div className={cn("flex items-start gap-2 max-sm:flex-wrap", className)}>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full">
+        {search ? <div className="contents max-sm:block max-sm:w-full max-sm:[&>*]:w-full">{search}</div> : null}
         {/* `contents` so the group adds no box of its own: the chips become
             direct children of the wrapping flex and can break between lines. */}
         {chips ? (
@@ -2235,7 +2241,10 @@ export function FilterToolbar({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex min-h-8 shrink-0 items-center gap-2">
+        // Below sm the actions take their own full-width line, so they wrap
+        // inside it; shrink-0 alone kept the line as wide as all its buttons,
+        // and three wide ones ran off a phone.
+        <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-2 max-sm:basis-full">
           {actions}
         </div>
       ) : null}

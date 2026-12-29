@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./button";
 import { normalizePagination, type DataTablePagination } from "./data-table";
@@ -107,7 +107,9 @@ export function DataCardList<T>({
   bordered = true,
   className,
 }: DataCardListProps<T>) {
-  const pager = normalizePagination(pagination, rows.length, 1);
+  // Client mode owns its page, as the table does; the other modes are told it.
+  const [internalPage, setInternalPage] = useState(1);
+  const pager = normalizePagination(pagination, rows.length, internalPage);
 
   // Only `client` mode holds every row, so only `client` mode slices; the
   // others were handed exactly this page. Same rule as the table.
@@ -119,10 +121,10 @@ export function DataCardList<T>({
   const hasPrev = isCursor ? !!pager.hasPrev : pager.page > 1;
   const hasNext = isCursor ? !!pager.hasNext : pager.page < (pager.totalPages ?? 1);
 
-  const goPrev = () =>
-    isCursor ? pager.onPrev?.() : pagination.mode === "page" && pagination.onPageChange(pager.page - 1);
-  const goNext = () =>
-    isCursor ? pager.onNext?.() : pagination.mode === "page" && pagination.onPageChange(pager.page + 1);
+  const goTo = (p: number) =>
+    pagination.mode === "page" ? pagination.onPageChange(p) : setInternalPage(p);
+  const goPrev = () => (isCursor ? pager.onPrev?.() : goTo(pager.page - 1));
+  const goNext = () => (isCursor ? pager.onNext?.() : goTo(pager.page + 1));
 
   const showPager =
     !errorState && pager.showFooter && !isLoading && page.length > 0 && (hasPrev || hasNext);
