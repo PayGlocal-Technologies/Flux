@@ -9945,16 +9945,22 @@ function FilterToolbar({
   return (
     // `items-start` keeps the actions level with the FIRST line once the chips
     // wrap onto a second.
+    //
+    // Below sm the left group dissolves (`contents`) so search, actions and
+    // chips are siblings in one wrapping row, ordered: the search fills the
+    // first line with the actions (a kebab, typically) at its right, and the
+    // chips take the lines below. Actions too wide to share the line with a
+    // usable search wrap under it on their own, rather than squeezing it.
     /* @__PURE__ */ jsxs50("div", { className: cn("flex items-start gap-2 max-sm:flex-wrap", className), children: [
-      /* @__PURE__ */ jsxs50("div", { className: "flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full", children: [
-        search ? /* @__PURE__ */ jsx77("div", { className: "contents max-sm:block max-sm:w-full max-sm:[&>*]:w-full", children: search }) : null,
-        chips ? /* @__PURE__ */ jsx77(FilterChipGroup, { className: "contents", children: chips }) : null
+      /* @__PURE__ */ jsxs50("div", { className: "flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:contents", children: [
+        search ? /* @__PURE__ */ jsx77("div", { className: "contents max-sm:order-1 max-sm:block max-sm:min-w-40 max-sm:flex-1 max-sm:[&>*]:w-full", children: search }) : null,
+        chips ? /* @__PURE__ */ jsx77(FilterChipGroup, { className: "contents max-sm:order-3 max-sm:flex max-sm:basis-full max-sm:flex-wrap max-sm:items-center max-sm:gap-2", children: chips }) : null
       ] }),
       actions ? (
-        // Below sm the actions take their own full-width line, so they wrap
-        // inside it; shrink-0 alone kept the line as wide as all its buttons,
-        // and three wide ones ran off a phone.
-        /* @__PURE__ */ jsx77("div", { className: "flex min-h-8 shrink-0 flex-wrap items-center gap-2 max-sm:basis-full", children: actions })
+        // The actions wrap inside their own box; shrink-0 alone kept the line
+        // as wide as all its buttons, and three wide ones ran off a phone.
+        // `ml-auto` keeps them at the right when there is no search beside them.
+        /* @__PURE__ */ jsx77("div", { className: "flex min-h-8 shrink-0 flex-wrap items-center gap-2 max-sm:order-2 max-sm:ml-auto max-sm:max-w-full", children: actions })
       ) : null
     ] })
   );
@@ -9980,9 +9986,136 @@ function ToolbarButton({
   );
 }
 
+// src/toolbar-actions.tsx
+import { ChevronDown as ChevronDown12, MoreVertical } from "lucide-react";
+import { Fragment as Fragment15, jsx as jsx78, jsxs as jsxs51 } from "react/jsx-runtime";
+function ActionButton({ action }) {
+  const button = action.items ? /* @__PURE__ */ jsxs51(DropdownMenu, { children: [
+    /* @__PURE__ */ jsx78(DropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ jsx78(
+      ToolbarButton,
+      {
+        leftIcon: action.icon,
+        rightIcon: /* @__PURE__ */ jsx78(ChevronDown12, { className: "h-3.5 w-3.5" }),
+        disabled: action.disabled,
+        isLoading: action.isLoading,
+        children: action.label
+      }
+    ) }),
+    /* @__PURE__ */ jsx78(DropdownMenuContent, { align: "end", children: action.items.map((item) => /* @__PURE__ */ jsx78(DropdownMenuItem, { disabled: item.disabled, onSelect: item.onSelect, children: item.label }, item.key)) })
+  ] }) : /* @__PURE__ */ jsx78(
+    ToolbarButton,
+    {
+      leftIcon: action.icon,
+      onClick: action.onClick,
+      disabled: action.disabled,
+      isLoading: action.isLoading,
+      children: action.label
+    }
+  );
+  if (!action.hint) return button;
+  return /* @__PURE__ */ jsx78(TooltipProvider, { delayDuration: 200, children: /* @__PURE__ */ jsxs51(Tooltip, { children: [
+    /* @__PURE__ */ jsx78(TooltipTrigger, { asChild: true, children: /* @__PURE__ */ jsx78("span", { className: "inline-flex", children: button }) }),
+    /* @__PURE__ */ jsx78(TooltipContent, { children: action.hint })
+  ] }) });
+}
+function MenuLabel({ action, unavailable }) {
+  return /* @__PURE__ */ jsxs51(Fragment15, { children: [
+    action.icon ? /* @__PURE__ */ jsx78("span", { className: "flex shrink-0 [&_svg]:h-3.5 [&_svg]:w-3.5", "aria-hidden": true, children: action.icon }) : null,
+    /* @__PURE__ */ jsxs51("span", { className: "flex min-w-0 flex-col", children: [
+      /* @__PURE__ */ jsx78("span", { children: action.label }),
+      unavailable && action.hint ? /* @__PURE__ */ jsx78("span", { className: "text-[11px] leading-snug text-muted-foreground", children: action.hint }) : null
+    ] })
+  ] });
+}
+function ActionMenuEntry({ action }) {
+  const unavailable = action.disabled || action.isLoading;
+  if (action.items) {
+    return /* @__PURE__ */ jsxs51(DropdownMenuSub, { children: [
+      /* @__PURE__ */ jsx78(DropdownMenuSubTrigger, { disabled: unavailable, children: /* @__PURE__ */ jsx78(MenuLabel, { action, unavailable }) }),
+      /* @__PURE__ */ jsx78(DropdownMenuSubContent, { children: action.items.map((item) => /* @__PURE__ */ jsx78(DropdownMenuItem, { disabled: item.disabled, onSelect: item.onSelect, children: item.label }, item.key)) })
+    ] });
+  }
+  return /* @__PURE__ */ jsx78(DropdownMenuItem, { disabled: unavailable, onSelect: () => action.onClick?.(), children: /* @__PURE__ */ jsx78(MenuLabel, { action, unavailable }) });
+}
+function ToolbarActions({
+  actions,
+  columns,
+  menuLabel = "More actions",
+  className
+}) {
+  const [first, ...rest] = actions;
+  if (actions.length < 2) {
+    return /* @__PURE__ */ jsxs51("div", { className: cn("flex flex-wrap items-center gap-2", className), children: [
+      first ? /* @__PURE__ */ jsx78(ActionButton, { action: first }) : null,
+      columns
+    ] });
+  }
+  return /* @__PURE__ */ jsxs51("div", { className: cn("flex items-center gap-2", className), children: [
+    /* @__PURE__ */ jsxs51("div", { className: "flex flex-wrap items-center gap-2 max-lg:hidden", children: [
+      /* @__PURE__ */ jsx78(ActionButton, { action: first }),
+      columns,
+      rest.map((action) => /* @__PURE__ */ jsx78(ActionButton, { action }, action.key))
+    ] }),
+    /* @__PURE__ */ jsxs51("div", { className: "flex items-center gap-2 lg:hidden", children: [
+      columns,
+      /* @__PURE__ */ jsxs51(DropdownMenu, { children: [
+        /* @__PURE__ */ jsx78(DropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ jsx78(ToolbarButton, { "aria-label": menuLabel, className: "px-2", children: /* @__PURE__ */ jsx78(MoreVertical, { className: "h-3.5 w-3.5" }) }) }),
+        /* @__PURE__ */ jsx78(DropdownMenuContent, { align: "end", className: "min-w-[180px]", children: actions.map((action) => /* @__PURE__ */ jsx78(ActionMenuEntry, { action }, action.key)) })
+      ] })
+    ] })
+  ] });
+}
+function HeaderButton({ action }) {
+  return /* @__PURE__ */ jsx78(
+    Button,
+    {
+      type: "button",
+      variant: action.variant ?? "outline",
+      leftIcon: action.icon,
+      onClick: action.onClick,
+      disabled: action.disabled,
+      isLoading: action.isLoading,
+      children: action.label
+    }
+  );
+}
+function PageHeaderActions({
+  actions,
+  menuLabel = "More actions",
+  className
+}) {
+  const secondary = actions.filter((a) => !a.primary);
+  const collapse = secondary.length >= 2;
+  const wide = (action) => action.items ? /* @__PURE__ */ jsxs51(DropdownMenu, { children: [
+    /* @__PURE__ */ jsx78(DropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ jsx78(
+      Button,
+      {
+        type: "button",
+        variant: action.variant ?? "outline",
+        leftIcon: action.icon,
+        rightIcon: /* @__PURE__ */ jsx78(ChevronDown12, { className: "h-3.5 w-3.5" }),
+        disabled: action.disabled,
+        isLoading: action.isLoading,
+        children: action.label
+      }
+    ) }),
+    /* @__PURE__ */ jsx78(DropdownMenuContent, { align: "end", children: action.items.map((item) => /* @__PURE__ */ jsx78(DropdownMenuItem, { disabled: item.disabled, onSelect: item.onSelect, children: item.label }, item.key)) })
+  ] }, action.key) : /* @__PURE__ */ jsx78(HeaderButton, { action }, action.key);
+  return /* @__PURE__ */ jsxs51("div", { className: cn("flex flex-wrap items-center gap-2.5", className), children: [
+    actions.map((action) => (
+      // Below sm only the primary ones stay out when the rest collapse.
+      /* @__PURE__ */ jsx78("div", { className: cn("contents", collapse && !action.primary && "max-sm:hidden"), children: wide(action) }, action.key)
+    )),
+    collapse ? /* @__PURE__ */ jsxs51(DropdownMenu, { children: [
+      /* @__PURE__ */ jsx78(DropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ jsx78(Button, { type: "button", variant: "outline", "aria-label": menuLabel, className: "px-2.5 sm:hidden", children: /* @__PURE__ */ jsx78(MoreVertical, { className: "h-4 w-4" }) }) }),
+      /* @__PURE__ */ jsx78(DropdownMenuContent, { align: "end", className: "min-w-[200px]", children: secondary.map((action) => /* @__PURE__ */ jsx78(ActionMenuEntry, { action }, action.key)) })
+    ] }) : null
+  ] });
+}
+
 // src/calendar-date-chip.tsx
 import { useState as useState24 } from "react";
-import { jsx as jsx78, jsxs as jsxs51 } from "react/jsx-runtime";
+import { jsx as jsx79, jsxs as jsxs52 } from "react/jsx-runtime";
 var PICK_MODES = [
   { value: "single", label: "Single date" },
   { value: "range", label: "Date range" }
@@ -10062,7 +10195,7 @@ function CalendarDateFilterChip({
     chip.onOpenChange(false);
   };
   const hasDraft = !!presetDraft || !!singleDate || !!range?.from;
-  return /* @__PURE__ */ jsxs51(
+  return /* @__PURE__ */ jsxs52(
     FilterChip,
     {
       chipKey: key,
@@ -10074,8 +10207,8 @@ function CalendarDateFilterChip({
       onOpen: reseed,
       onClear: clearable ? clear : void 0,
       children: [
-        /* @__PURE__ */ jsxs51("div", { className: "w-auto p-3", children: [
-          presets?.length ? /* @__PURE__ */ jsx78("div", { className: "mb-3 flex flex-wrap gap-1.5", children: presets.map((p) => /* @__PURE__ */ jsx78(
+        /* @__PURE__ */ jsxs52("div", { className: "w-auto p-3", children: [
+          presets?.length ? /* @__PURE__ */ jsx79("div", { className: "mb-3 flex flex-wrap gap-1.5", children: presets.map((p) => /* @__PURE__ */ jsx79(
             Button,
             {
               type: "button",
@@ -10097,7 +10230,7 @@ function CalendarDateFilterChip({
             },
             p.value
           )) }) : null,
-          showModeToggle ? /* @__PURE__ */ jsx78("div", { className: "mb-3 flex items-center gap-1 rounded-lg border border-border bg-muted/50 p-1", children: PICK_MODES.map((m) => /* @__PURE__ */ jsx78(
+          showModeToggle ? /* @__PURE__ */ jsx79("div", { className: "mb-3 flex items-center gap-1 rounded-lg border border-border bg-muted/50 p-1", children: PICK_MODES.map((m) => /* @__PURE__ */ jsx79(
             Button,
             {
               type: "button",
@@ -10112,7 +10245,7 @@ function CalendarDateFilterChip({
             },
             m.value
           )) }) : null,
-          mode === "single" && allowSingle ? /* @__PURE__ */ jsx78(
+          mode === "single" && allowSingle ? /* @__PURE__ */ jsx79(
             Calendar,
             {
               mode: "single",
@@ -10125,7 +10258,7 @@ function CalendarDateFilterChip({
               },
               className: "bg-transparent p-0"
             }
-          ) : /* @__PURE__ */ jsx78(
+          ) : /* @__PURE__ */ jsx79(
             Calendar,
             {
               mode: "range",
@@ -10141,7 +10274,7 @@ function CalendarDateFilterChip({
             }
           )
         ] }),
-        /* @__PURE__ */ jsx78(
+        /* @__PURE__ */ jsx79(
           FilterChipActions,
           {
             onClear: clear,
@@ -10314,6 +10447,7 @@ export {
   NumberRangeFilterChip,
   OtpInput,
   PageHeader,
+  PageHeaderActions,
   Pagination,
   PaginationContent,
   PaginationEllipsis,
@@ -10387,6 +10521,7 @@ export {
   Textarea,
   TimePicker,
   Toaster,
+  ToolbarActions,
   ToolbarButton,
   Tooltip,
   TooltipContent,
