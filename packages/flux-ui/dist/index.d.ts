@@ -2843,6 +2843,80 @@ declare function FilterToolbar({ search, chips, actions, className, }: {
  */
 declare function ToolbarButton({ className, ...props }: ComponentPropsWithoutRef<typeof Button>): React$1.JSX.Element;
 
+/** One entry of an action that opens a menu (a "Risk Report ▾"). */
+interface ToolbarMenuItem {
+    key: string;
+    label: ReactNode;
+    onSelect: () => void;
+    disabled?: boolean;
+}
+/** One table-toolbar action, described rather than rendered. */
+interface ToolbarAction {
+    key: string;
+    label: string;
+    /** The leading icon, as on `ToolbarButton`. */
+    icon?: ReactNode;
+    onClick?: () => void;
+    disabled?: boolean;
+    isLoading?: boolean;
+    /**
+     * Why the action is unavailable, or what it does: a tooltip on the button.
+     * In the kebab, where there is no hover, it shows as a second line under the
+     * item only while the item is unavailable, so the reason is not lost and an
+     * ordinary menu stays one line per item.
+     */
+    hint?: string;
+    /** Makes the action a menu: a dropdown button on wide screens, a submenu in the kebab. */
+    items?: ToolbarMenuItem[];
+}
+interface ToolbarActionsProps {
+    /** In toolbar order: Refresh first by convention. */
+    actions: ToolbarAction[];
+    /**
+     * The column picker. It stays a button at every width, because its popover
+     * cannot be opened from a menu item. On wide screens it sits right after the
+     * first action (Refresh, by convention), and below `lg` before the kebab.
+     */
+    columns?: ReactNode;
+    /** Accessible name of the kebab. Default "More actions". */
+    menuLabel?: string;
+    className?: string;
+}
+/**
+ * A table toolbar's actions, as buttons from `lg` up and as one kebab menu
+ * below it, so the row stays a single line on a tablet or a phone instead of
+ * wrapping into two or three. Goes in `FilterToolbar`'s `actions` slot, beside
+ * anything that should stay visible at every width (a live-status badge).
+ *
+ * A toolbar with a single action keeps its button: a menu of one is a click
+ * for nothing. Both layouts render and CSS shows one, as `DataCardList` does,
+ * so the first paint is right without a media-query hook.
+ */
+declare function ToolbarActions({ actions, columns, menuLabel, className, }: ToolbarActionsProps): React$1.JSX.Element;
+/** One page-header action: a {@link ToolbarAction} with a button style. */
+interface HeaderAction extends ToolbarAction {
+    /** Default "outline"; the page's main action is usually "primary". */
+    variant?: ButtonProps["variant"];
+    /** Stays a button below sm instead of moving into the kebab. Use for the page's main action. */
+    primary?: boolean;
+}
+interface PageHeaderActionsProps {
+    actions: HeaderAction[];
+    /** Accessible name of the kebab. Default "More actions". */
+    menuLabel?: string;
+    className?: string;
+}
+/**
+ * A page header's actions: buttons from sm up, and below it the `primary`
+ * ones as buttons plus one kebab holding the rest. Three or four header
+ * buttons otherwise stack down a phone's first screen before any content.
+ * Goes in `PageHeader`'s `actions`. Same data shape and menu as
+ * {@link ToolbarActions}, but in the page's own button styles; an action with
+ * `items` is a menu on wide screens too. A header with one secondary action
+ * keeps its button.
+ */
+declare function PageHeaderActions({ actions, menuLabel, className, }: PageHeaderActionsProps): React$1.JSX.Element;
+
 type DatePickMode = "single" | "range";
 /** What the calendar hands back while the user is picking. */
 type CalendarRange = {
@@ -2995,5 +3069,5 @@ declare function formatWeekdayDate(value: string | number | Date | null | undefi
 /** `Jan 2026` — a month key (`YYYY-MM`) as a label. */
 declare function formatMonthLabel(monthKey: string): string;
 
-export { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AddFilterMenu, Alert, AlertDescription, AlertTitle, Avatar, AvatarFallback, AvatarGroup, AvatarImage, AvatarTag, Badge, Banner, Blanket, Box, Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator, Button, ButtonGroup, COPY_BUTTON_COPIED_CLASSES, COUNTRIES, Calendar, CalendarDateFilterChip, CalendarDayButton, Callout, CalloutIcon, CalloutText, CalloutTitle, Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, ChartSkeleton, Checkbox, CheckboxSelect, CheckboxTree, Code, CodeBlock, ColumnManager, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut, CopyButton, CopyableCell, CountrySelect, CurrencyAmountInput, DAYS_SHORT, DEFAULT_RANGE_FROM_TIME, DEFAULT_RANGE_TO_TIME, DataCardList, DataTable, DataTableCard, DatePicker, DateRangeFilterChip, Dialog, DialogClose, DialogContent, DialogDescription, DialogPortal, DialogTitle, DialogTrigger, Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, EMPTY_DATE, EMPTY_RELATIVE_RANGE, EmptyState, Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSeparator, FieldSet, FieldTitle, FilterChip, FilterChipActions, FilterChipClearButton, FilterChipGroup, FilterChipLabelTrigger, FilterChipShell, FilterToolbar, Flag, FlagGroup, Flex, Form, FormControl, FormDescription, FormError, FormField, FormItem, FormLabel, Grid, Heading, Hide, IconButton, Inline, InlineDialog, InlineDialogContent, InlineDialogTrigger, InlineEdit, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Label, Link, Lozenge, MONTHS_SHORT, Menu, MenuDivider, MenuItem, MenuSection, MetricText, MonthRangeFilterChip, NumberRangeFilterChip, OtpInput, PageHeader, Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PasswordInput, Popover, PopoverAnchor, PopoverContent, PopoverTrigger, Progress, ProgressIndicator, ProgressTracker, RadioGroup, RadioGroupItem, RotatingSearchInput, SCROLL_FADE_CSS, SCROLL_FADE_X_CLASSES, ScrollArea, ScrollBar, ScrollLockTakeover, SectionMessage, SectionMessageActions, SectionMessageContent, SectionMessageTitle, SegmentedControl, SegmentedTabs, Select, SelectContent, SelectFilterChip, SelectGroup, SelectItem, SelectLabel, SelectScrollDownButton, SelectScrollUpButton, SelectSeparator, SelectTrigger, SelectValue, Separator, Shimmer, Show, SideNav, SideNavFooter, SideNavHeader, SideNavItem, SideNavSection, SingleSelect, SingleSelectFilterChip, Slider, Spinner, SplitButton, SplitButtonItem, Spotlight, SpotlightCard, Stack, StatCardSkeleton, StatusBadge, Switch, TableRowSkeleton, TableToolbarActions, Tabs, TabsContent, TabsList, TabsTrigger, Tag, TagGroup, Text, TextFilterChip, Textarea, TimePicker, Toaster, ToolbarButton, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, UnderlineTabs, VisuallyHidden, applyColumnPreferences, cn, defaultOptionFilter, elevation, formatDateOnly, formatDateStamp, formatDateTime, formatMonthLabel, formatTime, formatTimeStamp, formatTimestamp, formatWeekdayDate, frozenColumn, getCheckboxTreeBranchKeys, hasRelativeRange, isScrollLocked, parseApiDate, relativeRangeToMillis, useBreakpoint, useColumnPreferences, useFilterChipState, useFlagGroup, useForm, useScrollFade, useSpotlight };
-export type { AddFilterDefinition, AddFilterMenuProps, AlertProps, AvatarGroupItem, AvatarGroupProps, AvatarTagProps, AvatarTagSize, BadgeProps, BadgeTrailIcon, BadgeVariant, BannerProps, BlanketProps, BoxProps, Breakpoint, ButtonGroupProps, ButtonProps, CalendarDateFilterChipProps, CalendarDatePreset, CalendarDateValue, CalendarProps, CalendarRange, CalloutProps, CalloutVariant, CheckboxProps, CheckboxSelectOption, CheckboxSelectProps, CheckboxTreeNode, CheckboxTreeProps, CodeBlockProps, CodeProps, Column, ColumnManagerProps, ColumnPreferenceStorage, ColumnPreferences, CommandEmptyProps, CommandGroupProps, CommandInputProps, CommandItemProps, CommandListProps, CommandProps, CommandSeparatorProps, CommandShortcutProps, CopyButtonProps, CopyableCellProps, Country, CountrySelectProps, DataCardListProps, DataTableCardProps, DataTableDensity, DataTableExpandable, DataTableFooterSummary, DataTableHeaderStyle, DataTablePagination, DataTableSortState, DataTableSorting, DatePickMode, DatePickerTimeOptions, DateRangeFilterChipProps, DateRangeValue, FieldConfig, FieldsConfig, FilterChipControl, FilterChipOption, FilterableOption, FlagAction, FlagGroupPosition, FlagGroupProps, FlagProps, FlagVariant, FlexAlign, FlexDirection, FlexJustify, FlexProps, FlexWrap, FormErrors, FormFieldProps, FormProps, FormValues, GridCols, GridFlow, GridProps, HeadingProps, HideProps, IconButtonProps, InlineDialogContentProps, InlineDialogProps, InlineEditProps, InlineProps, LayoutSpacing, LinkProps, LozengeProps, ManagedColumn, MenuItemProps, MenuProps, MenuSectionProps, MetricTextProps, MonthRange, NumberRangeFilterChipProps, NumberRangeValue, OptionFilter, OtpInputProps, PaginationContentProps, PaginationEllipsisProps, PaginationItemProps, PaginationLinkProps, PaginationNextProps, PaginationPreviousProps, PaginationProps, PasswordInputProps, ProgressIndicatorProps, ProgressProps, ProgressTrackerProps, ProgressTrackerStep, RadioGroupItemProps, RegisterResult, RelativeRangeValue, ResponsiveCols, RotatingSearchInputProps, SectionMessageProps, SectionMessageVariant, SegmentedControlOption, SegmentedControlProps, SegmentedTabOption, SelectFilterChipProps, SelectTriggerSize, ShowProps, SideNavItemProps, SideNavProps, SingleSelectFilterChipProps, SingleSelectOption, SingleSelectProps, SliderProps, SortOrder, SpinnerProps, SplitButtonItemProps, SplitButtonProps, SpotlightCardProps, SpotlightProps, SpotlightStep, StackProps, StatusBadgeProps, SwitchProps, TagGroupProps, TagProps, TextFilterChipProps, TextProps, TextareaProps, TimePickerProps, UnderlineTab, UseBreakpointReturn, UseColumnPreferencesOptions, UseColumnPreferencesResult, UseFlagGroupReturn, UseFormReturn, UseSpotlightReturn, ValidatorRule, VisuallyHiddenProps };
+export { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AddFilterMenu, Alert, AlertDescription, AlertTitle, Avatar, AvatarFallback, AvatarGroup, AvatarImage, AvatarTag, Badge, Banner, Blanket, Box, Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator, Button, ButtonGroup, COPY_BUTTON_COPIED_CLASSES, COUNTRIES, Calendar, CalendarDateFilterChip, CalendarDayButton, Callout, CalloutIcon, CalloutText, CalloutTitle, Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, ChartSkeleton, Checkbox, CheckboxSelect, CheckboxTree, Code, CodeBlock, ColumnManager, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut, CopyButton, CopyableCell, CountrySelect, CurrencyAmountInput, DAYS_SHORT, DEFAULT_RANGE_FROM_TIME, DEFAULT_RANGE_TO_TIME, DataCardList, DataTable, DataTableCard, DatePicker, DateRangeFilterChip, Dialog, DialogClose, DialogContent, DialogDescription, DialogPortal, DialogTitle, DialogTrigger, Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, EMPTY_DATE, EMPTY_RELATIVE_RANGE, EmptyState, Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSeparator, FieldSet, FieldTitle, FilterChip, FilterChipActions, FilterChipClearButton, FilterChipGroup, FilterChipLabelTrigger, FilterChipShell, FilterToolbar, Flag, FlagGroup, Flex, Form, FormControl, FormDescription, FormError, FormField, FormItem, FormLabel, Grid, Heading, Hide, IconButton, Inline, InlineDialog, InlineDialogContent, InlineDialogTrigger, InlineEdit, Input, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Label, Link, Lozenge, MONTHS_SHORT, Menu, MenuDivider, MenuItem, MenuSection, MetricText, MonthRangeFilterChip, NumberRangeFilterChip, OtpInput, PageHeader, PageHeaderActions, Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PasswordInput, Popover, PopoverAnchor, PopoverContent, PopoverTrigger, Progress, ProgressIndicator, ProgressTracker, RadioGroup, RadioGroupItem, RotatingSearchInput, SCROLL_FADE_CSS, SCROLL_FADE_X_CLASSES, ScrollArea, ScrollBar, ScrollLockTakeover, SectionMessage, SectionMessageActions, SectionMessageContent, SectionMessageTitle, SegmentedControl, SegmentedTabs, Select, SelectContent, SelectFilterChip, SelectGroup, SelectItem, SelectLabel, SelectScrollDownButton, SelectScrollUpButton, SelectSeparator, SelectTrigger, SelectValue, Separator, Shimmer, Show, SideNav, SideNavFooter, SideNavHeader, SideNavItem, SideNavSection, SingleSelect, SingleSelectFilterChip, Slider, Spinner, SplitButton, SplitButtonItem, Spotlight, SpotlightCard, Stack, StatCardSkeleton, StatusBadge, Switch, TableRowSkeleton, TableToolbarActions, Tabs, TabsContent, TabsList, TabsTrigger, Tag, TagGroup, Text, TextFilterChip, Textarea, TimePicker, Toaster, ToolbarActions, ToolbarButton, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, UnderlineTabs, VisuallyHidden, applyColumnPreferences, cn, defaultOptionFilter, elevation, formatDateOnly, formatDateStamp, formatDateTime, formatMonthLabel, formatTime, formatTimeStamp, formatTimestamp, formatWeekdayDate, frozenColumn, getCheckboxTreeBranchKeys, hasRelativeRange, isScrollLocked, parseApiDate, relativeRangeToMillis, useBreakpoint, useColumnPreferences, useFilterChipState, useFlagGroup, useForm, useScrollFade, useSpotlight };
+export type { AddFilterDefinition, AddFilterMenuProps, AlertProps, AvatarGroupItem, AvatarGroupProps, AvatarTagProps, AvatarTagSize, BadgeProps, BadgeTrailIcon, BadgeVariant, BannerProps, BlanketProps, BoxProps, Breakpoint, ButtonGroupProps, ButtonProps, CalendarDateFilterChipProps, CalendarDatePreset, CalendarDateValue, CalendarProps, CalendarRange, CalloutProps, CalloutVariant, CheckboxProps, CheckboxSelectOption, CheckboxSelectProps, CheckboxTreeNode, CheckboxTreeProps, CodeBlockProps, CodeProps, Column, ColumnManagerProps, ColumnPreferenceStorage, ColumnPreferences, CommandEmptyProps, CommandGroupProps, CommandInputProps, CommandItemProps, CommandListProps, CommandProps, CommandSeparatorProps, CommandShortcutProps, CopyButtonProps, CopyableCellProps, Country, CountrySelectProps, DataCardListProps, DataTableCardProps, DataTableDensity, DataTableExpandable, DataTableFooterSummary, DataTableHeaderStyle, DataTablePagination, DataTableSortState, DataTableSorting, DatePickMode, DatePickerTimeOptions, DateRangeFilterChipProps, DateRangeValue, FieldConfig, FieldsConfig, FilterChipControl, FilterChipOption, FilterableOption, FlagAction, FlagGroupPosition, FlagGroupProps, FlagProps, FlagVariant, FlexAlign, FlexDirection, FlexJustify, FlexProps, FlexWrap, FormErrors, FormFieldProps, FormProps, FormValues, GridCols, GridFlow, GridProps, HeaderAction, HeadingProps, HideProps, IconButtonProps, InlineDialogContentProps, InlineDialogProps, InlineEditProps, InlineProps, LayoutSpacing, LinkProps, LozengeProps, ManagedColumn, MenuItemProps, MenuProps, MenuSectionProps, MetricTextProps, MonthRange, NumberRangeFilterChipProps, NumberRangeValue, OptionFilter, OtpInputProps, PageHeaderActionsProps, PaginationContentProps, PaginationEllipsisProps, PaginationItemProps, PaginationLinkProps, PaginationNextProps, PaginationPreviousProps, PaginationProps, PasswordInputProps, ProgressIndicatorProps, ProgressProps, ProgressTrackerProps, ProgressTrackerStep, RadioGroupItemProps, RegisterResult, RelativeRangeValue, ResponsiveCols, RotatingSearchInputProps, SectionMessageProps, SectionMessageVariant, SegmentedControlOption, SegmentedControlProps, SegmentedTabOption, SelectFilterChipProps, SelectTriggerSize, ShowProps, SideNavItemProps, SideNavProps, SingleSelectFilterChipProps, SingleSelectOption, SingleSelectProps, SliderProps, SortOrder, SpinnerProps, SplitButtonItemProps, SplitButtonProps, SpotlightCardProps, SpotlightProps, SpotlightStep, StackProps, StatusBadgeProps, SwitchProps, TagGroupProps, TagProps, TextFilterChipProps, TextProps, TextareaProps, TimePickerProps, ToolbarAction, ToolbarActionsProps, ToolbarMenuItem, UnderlineTab, UseBreakpointReturn, UseColumnPreferencesOptions, UseColumnPreferencesResult, UseFlagGroupReturn, UseFormReturn, UseSpotlightReturn, ValidatorRule, VisuallyHiddenProps };
